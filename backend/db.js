@@ -196,6 +196,23 @@ export function createSession(metadata = {}) {
   return { token, expiresAt, deviceName, ip, country };
 }
 
+export function createDemoSession(metadata = {}) {
+  const token = randomBytes(32).toString('hex');
+  const now = Date.now();
+  const expiresAt = now + 2 * 60 * 60 * 1000; // 2-hour sandboxed demo session
+  const ip = metadata.ip || '127.0.0.1';
+  const country = metadata.country || 'Demo';
+  const ua = metadata.userAgent || '';
+  const deviceName = `Recruiter Demo (${parseDevice(ua)})`;
+
+  db.prepare(`
+    INSERT INTO sessions (token, created_at, expires_at, ip, country, user_agent, device_name, last_active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(token, now, expiresAt, ip, country, ua, deviceName, now);
+
+  return { token, expiresAt, deviceName, ip, country, isDemo: true };
+}
+
 export function validateSession(token, metadata = {}) {
   if (!token) return false;
   const row = db.prepare('SELECT * FROM sessions WHERE token = ?').get(token);

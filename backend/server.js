@@ -124,6 +124,16 @@ app.post('/api/auth/login', (req, res) => {
   }
 });
 
+app.post('/api/auth/demo', (req, res) => {
+  try {
+    const meta = getClientMeta(req);
+    const session = db.createDemoSession(meta);
+    res.json({ success: true, ...session });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/auth/logout', (req, res) => {
   try {
     const authHeader = req.headers.authorization;

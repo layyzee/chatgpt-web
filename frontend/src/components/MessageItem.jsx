@@ -68,9 +68,17 @@ function FormattedContent({ text }) {
   );
 }
 
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function formatInline(str) {
-  let formatted = str.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-white">$1</strong>');
-  formatted = formatted.replace(/`([^`]+)`/g, '<code class="bg-[#383838] px-1.5 py-0.5 rounded text-sm font-mono text-gray-200">$1</code>');
+  let formatted = escapeHtml(str);
+  formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-white">$1</strong>');
+  formatted = formatted.replace(/`([^`]+)`/g, '<code class="bg-[#1F2735] px-1.5 py-0.5 rounded text-sm font-mono text-gray-200">$1</code>');
   return formatted;
 }
 
@@ -127,7 +135,7 @@ export default function MessageItem({ message, isStreaming }) {
       <div className="max-w-3xl mx-auto flex gap-3 sm:gap-4 md:gap-6 items-start">
         {/* Avatar */}
         <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 ${
-          isUser ? 'bg-purple-600 text-white' : 'bg-gpt-green text-white shadow-sm'
+          isUser ? 'bg-[#243142] text-[#E5DCBD]' : 'bg-gpt-green text-white'
         }`}>
           {isUser ? <User size={16} /> : <Bot size={16} />}
         </div>
@@ -150,7 +158,7 @@ export default function MessageItem({ message, isStreaming }) {
               <button
                 onClick={toggleSpeak}
                 className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
-                  isSpeaking ? 'text-[#10a37f] bg-[#10a37f]/10 font-medium' : 'text-gray-400 hover:text-white'
+                  isSpeaking ? 'text-[#177354] bg-[#177354]/10 font-medium' : 'text-gray-400 hover:text-white'
                 }`}
                 title={isSpeaking ? 'Stop speaking' : 'Read aloud'}
               >

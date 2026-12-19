@@ -9,14 +9,14 @@ export default {
     extend: {
       colors: {
         gpt: {
-          sidebar: '#171717',
-          main: '#212121',
-          hover: '#2a2a2a',
-          bubble: '#2f2f2f',
-          input: '#2f2f2f',
-          border: '#3c3c3c',
-          green: '#10a37f',
-          greenHover: '#0e8e6e'
+          sidebar: '#0B0C12',
+          main: '#0F0F18',
+          hover: '#1B2230',
+          bubble: '#161B26',
+          input: '#161B26',
+          border: '#263142',
+          green: '#177354',
+          greenHover: '#1f8c67'
         }
       }
     },

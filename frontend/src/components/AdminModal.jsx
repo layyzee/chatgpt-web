@@ -170,7 +170,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-700 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#10a37f]/20 text-[#10a37f]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#177354]/20 text-[#177354]">
               <Shield size={18} />
             </div>
             <div>
@@ -192,7 +192,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
             onClick={() => setActiveTab('sessions')}
             className={`flex items-center gap-2 border-b-2 py-3 text-xs font-medium transition-colors ${
               activeTab === 'sessions'
-                ? 'border-[#10a37f] text-[#10a37f]'
+                ? 'border-[#177354] text-[#177354]'
                 : 'border-transparent text-gray-400 hover:text-white'
             }`}
           >
@@ -204,7 +204,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
             onClick={() => setActiveTab('stats')}
             className={`flex items-center gap-2 border-b-2 py-3 px-4 text-xs font-medium transition-colors ${
               activeTab === 'stats'
-                ? 'border-[#10a37f] text-[#10a37f]'
+                ? 'border-[#177354] text-[#177354]'
                 : 'border-transparent text-gray-400 hover:text-white'
             }`}
           >
@@ -216,7 +216,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
             onClick={() => setActiveTab('security')}
             className={`flex items-center gap-2 border-b-2 py-3 px-4 text-xs font-medium transition-colors ${
               activeTab === 'security'
-                ? 'border-[#10a37f] text-[#10a37f]'
+                ? 'border-[#177354] text-[#177354]'
                 : 'border-transparent text-gray-400 hover:text-white'
             }`}
           >
@@ -266,13 +266,13 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
                     key={sess.token}
                     className={`flex items-center justify-between rounded-xl border p-3.5 transition-all ${
                       sess.isCurrent
-                        ? 'border-[#10a37f]/50 bg-[#10a37f]/5'
+                        ? 'border-[#177354]/50 bg-[#177354]/5'
                         : 'border-gray-700/60 bg-[#202124]'
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                        sess.isCurrent ? 'bg-[#10a37f]/20 text-[#10a37f]' : 'bg-gray-800 text-gray-400'
+                        sess.isCurrent ? 'bg-[#177354]/20 text-[#177354]' : 'bg-gray-800 text-gray-400'
                       }`}>
                         {isPhone ? <Smartphone size={20} /> : <Laptop size={20} />}
                       </div>
@@ -281,7 +281,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium text-white">{sess.device_name}</span>
                           {sess.isCurrent && (
-                            <span className="rounded-full bg-[#10a37f]/20 px-2 py-0.5 text-[10px] font-semibold text-[#10a37f]">
+                            <span className="rounded-full bg-[#177354]/20 px-2 py-0.5 text-[10px] font-semibold text-[#177354]">
                               This Device
                             </span>
                           )}
@@ -324,7 +324,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
                 </div>
 
                 <div className="rounded-xl border border-gray-700/60 bg-[#202124] p-4 text-center">
-                  <div className="text-2xl font-bold text-[#10a37f]">{stats.messages}</div>
+                  <div className="text-2xl font-bold text-[#177354]">{stats.messages}</div>
                   <div className="text-xs text-gray-400 mt-1">Total Messages Saved</div>
                 </div>
 
@@ -370,7 +370,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     required
                     placeholder="Enter current password..."
-                    className="w-full rounded-xl border border-gray-700 bg-[#202124] px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:border-[#10a37f] focus:outline-none"
+                    className="w-full rounded-xl border border-gray-700 bg-[#202124] px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:border-[#177354] focus:outline-none"
                   />
                 </div>
 
@@ -384,7 +384,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
                     placeholder="Enter new password (min 4 characters)..."
-                    className="w-full rounded-xl border border-gray-700 bg-[#202124] px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:border-[#10a37f] focus:outline-none"
+                    className="w-full rounded-xl border border-gray-700 bg-[#202124] px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:border-[#177354] focus:outline-none"
                   />
                 </div>
 
@@ -398,14 +398,14 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
                     placeholder="Re-enter new password..."
-                    className="w-full rounded-xl border border-gray-700 bg-[#202124] px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:border-[#10a37f] focus:outline-none"
+                    className="w-full rounded-xl border border-gray-700 bg-[#202124] px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:border-[#177354] focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={pwLoading}
-                  className="w-full rounded-xl bg-[#10a37f] py-2 text-sm font-semibold text-white hover:bg-[#0e8e6e] transition-colors disabled:opacity-50"
+                  className="w-full rounded-xl bg-[#177354] py-2 text-sm font-semibold text-white hover:bg-[#1f8c67] transition-colors disabled:opacity-50"
                 >
                   {pwLoading ? 'Updating Password...' : 'Update Master Password'}
                 </button>
@@ -421,7 +421,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
                     href="https://console.groq.com/keys"
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-1 text-[11px] text-[#10a37f] hover:underline"
+                    className="flex items-center gap-1 text-[11px] text-[#177354] hover:underline"
                   >
                     <span>Get Free Key (0$)</span>
                     <ExternalLink size={10} />
@@ -438,7 +438,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
                     value={groqKey}
                     onChange={(e) => setGroqKey(e.target.value)}
                     placeholder={stats?.hasGroqKey ? '•••••••••••••••• (Key Configured)' : 'Paste gsk_... key'}
-                    className="flex-1 rounded-xl border border-gray-700 bg-[#202124] px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:border-[#10a37f] focus:outline-none"
+                    className="flex-1 rounded-xl border border-gray-700 bg-[#202124] px-3.5 py-2 text-sm text-white placeholder-gray-500 focus:border-[#177354] focus:outline-none"
                   />
                   <button
                     type="submit"

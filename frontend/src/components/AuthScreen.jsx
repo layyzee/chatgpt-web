@@ -9,17 +9,15 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
   const [error, setError] = useState('');
 
   const handleRecruiterDemoLogin = async () => {
-    setPassword('12345');
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch('/api/auth/demo', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: '12345' })
+        headers: { 'Content-Type': 'application/json' }
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Incorrect demo password');
+      if (!res.ok) throw new Error(data.error || 'Could not start demo session');
       onAuthSuccess(data.token);
     } catch (err) {
       setError(err.message);
@@ -82,10 +80,10 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
   };
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#202123] px-4 text-white">
-      <div className="w-full max-w-md rounded-2xl border border-gray-700/80 bg-[#2b2c2f] p-8">
+    <div className="flex min-h-screen w-full items-center justify-center bg-[#0F0F18] px-4 text-white">
+      <div className="w-full max-w-md rounded-2xl border border-[#263142] bg-[#161B26] p-8">
         {/* App Icon */}
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#10a37f] text-white">
+        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#177354] text-white">
           {isSetup ? <Lock size={28} /> : <ShieldCheck size={30} />}
         </div>
 
@@ -122,7 +120,7 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
                 placeholder="Enter password..."
                 autoFocus
                 required
-                className="w-full rounded-xl border border-gray-700 bg-[#202123] px-4 py-3 pr-11 text-sm text-white placeholder-gray-500 transition-colors focus:border-[#10a37f] focus:outline-none focus:ring-1 focus:ring-[#10a37f]"
+                className="w-full rounded-xl border border-[#263142] bg-[#0F0F18] px-4 py-3 pr-11 text-sm text-white placeholder-gray-500 transition-colors focus:border-[#177354] focus:outline-none focus:ring-1 focus:ring-[#177354]"
               />
               <button
                 type="button"
@@ -145,7 +143,7 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm your password..."
                 required
-                className="w-full rounded-xl border border-gray-700 bg-[#202123] px-4 py-3 text-sm text-white placeholder-gray-500 transition-colors focus:border-[#10a37f] focus:outline-none focus:ring-1 focus:ring-[#10a37f]"
+                className="w-full rounded-xl border border-gray-700 bg-[#202123] px-4 py-3 text-sm text-white placeholder-gray-500 transition-colors focus:border-[#177354] focus:outline-none focus:ring-1 focus:ring-[#177354]"
               />
             </div>
           )}
@@ -153,7 +151,7 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#10a37f] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0e8e6e] disabled:opacity-50"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#177354] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1f8c67] disabled:opacity-50"
           >
             {loading ? (
               <Loader2 size={18} className="animate-spin" />
@@ -170,7 +168,7 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
               type="button"
               onClick={handleRecruiterDemoLogin}
               disabled={loading}
-              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-600/80 bg-[#202123] hover:border-gray-500 text-gray-200 py-2.5 text-xs font-medium transition-colors"
+              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#33455B] bg-[#0F0F18] hover:border-[#E5DCBD]/60 text-[#D6E0EA] py-2.5 text-xs font-medium transition-colors"
             >
               <span>Try recruiter demo</span>
             </button>

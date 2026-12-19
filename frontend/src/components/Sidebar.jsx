@@ -181,7 +181,7 @@ export default function Sidebar({
             className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-gray-300 hover:text-white hover:bg-gpt-hover transition-colors border border-gray-700/60"
           >
             <div className="flex items-center gap-2">
-              <Shield size={14} className="text-[#10a37f]" />
+              <Shield size={14} className="text-[#177354]" />
               <span>Admin & Devices</span>
             </div>
             <Settings size={13} className="text-gray-400" />

@@ -2,10 +2,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   ArrowUp,
   Square,
-  Sparkles,
   Code2,
   Compass,
-  Lightbulb,
+  FileCheck2,
+  Users,
   Bot,
   Menu,
   Plus,
@@ -28,24 +28,24 @@ import { parseUploadedDocument } from '../utils/documentParser.js';
 
 const SUGGESTIONS = [
   {
-    icon: Code2,
-    title: 'Write a Python script',
-    subtitle: 'to monitor CPU and memory usage'
+    icon: FileCheck2,
+    title: 'Audit a user story',
+    subtitle: 'score INVEST readiness and suggest Gherkin AC'
+  },
+  {
+    icon: Users,
+    title: 'Draft a sprint retro',
+    subtitle: '60-minute agenda for a distributed squad'
   },
   {
     icon: Compass,
-    title: 'Explore a topic',
-    subtitle: 'explain how WebSockets work under the hood'
+    title: 'Summarize a blocker',
+    subtitle: 'clear stakeholder update with 48h SLA'
   },
   {
-    icon: Sparkles,
-    title: 'Brainstorm app ideas',
-    subtitle: 'novel developer tools for mac'
-  },
-  {
-    icon: Lightbulb,
-    title: 'Reverse engineer a feature',
-    subtitle: 'how to structure a real-time chat backend'
+    icon: Code2,
+    title: 'Debug an API bottleneck',
+    subtitle: 'checklist for mocking contracts early'
   }
 ];
 
@@ -257,7 +257,7 @@ export default function ChatView({
                     onClick={exportMarkdown}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-gray-200 hover:bg-gpt-hover text-left transition-colors"
                   >
-                    <FileText size={14} className="text-[#10a37f]" />
+                    <FileText size={14} className="text-[#177354]" />
                     <span>Download Markdown (.md)</span>
                   </button>
                   <button
@@ -306,7 +306,7 @@ export default function ChatView({
               What can I help with today?
             </h1>
             <p className="text-xs sm:text-sm text-gray-400 mb-8 max-w-md">
-              Powered by local offline models on your Mac. Voice, live web search, and document analysis.
+              Private AI workspace for delivery notes, story audits, and technical Q&amp;A.
             </p>
 
             {/* Prompt cards */}
@@ -317,11 +317,11 @@ export default function ChatView({
                   <button
                     key={idx}
                     onClick={() => onSend(`${item.title}: ${item.subtitle}`, { webSearch: webSearchEnabled })}
-                    className="flex flex-col items-start p-3 sm:p-3.5 rounded-xl border border-gray-700 hover:bg-gpt-hover text-left transition-all group"
+                    className="flex flex-col items-start p-3.5 rounded-xl border border-gpt-border bg-gpt-bubble/60 hover:bg-gpt-hover hover:border-gpt-green/50 text-left transition-colors"
                   >
-                    <Icon size={18} className="text-gpt-green mb-1.5 group-hover:scale-110 transition-transform" />
-                    <span className="text-xs sm:text-sm font-medium text-gray-200">{item.title}</span>
-                    <span className="text-[11px] sm:text-xs text-gray-400">{item.subtitle}</span>
+                    <Icon size={18} className="text-gpt-green mb-2" />
+                    <span className="text-xs sm:text-sm font-medium text-gray-100">{item.title}</span>
+                    <span className="text-[11px] sm:text-xs text-gray-400 mt-0.5">{item.subtitle}</span>
                   </button>
                 );
               })}
@@ -339,7 +339,7 @@ export default function ChatView({
 
             {/* Live Web Search Activity Indicator */}
             {isSearchingWeb && (
-              <div className="py-3 px-4 flex items-center gap-2 text-xs text-[#10a37f] bg-[#10a37f]/10 rounded-xl max-w-sm my-2">
+              <div className="py-3 px-4 flex items-center gap-2 text-xs text-[#177354] bg-[#177354]/10 rounded-xl max-w-sm my-2">
                 <Globe size={14} className="animate-spin" />
                 <span>Searching the live web for real-time information...</span>
               </div>
@@ -350,8 +350,8 @@ export default function ChatView({
         )}
       </div>
 
-      {/* Floating Input Bar */}
-      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-gpt-main via-gpt-main/90 to-transparent pt-6 pb-3 sm:pb-4 px-3 sm:px-4 z-20 print:hidden">
+      {/* Input Bar */}
+      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-gpt-main via-gpt-main/95 to-transparent pt-6 pb-3 sm:pb-4 px-3 sm:px-4 z-20 print:hidden">
         <div className="max-w-3xl mx-auto">
           {/* Document Parsing Loading State */}
           {isParsingDocument && (
@@ -363,7 +363,7 @@ export default function ChatView({
 
           {/* Attached File Chip with Type Badges */}
           {attachedFile && (
-            <div className={`mb-2 flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs text-gray-200 w-fit max-w-full shadow-lg ${
+            <div className={`mb-2 flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs text-gray-200 w-fit max-w-full ${
               attachedFile.type === 'pdf'
                 ? 'bg-red-500/15 border-red-500/30 text-red-200'
                 : attachedFile.type === 'spreadsheet'
@@ -437,7 +437,7 @@ export default function ChatView({
                 onClick={() => setWebSearchEnabled(!webSearchEnabled)}
                 className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs transition-all ${
                   webSearchEnabled
-                    ? 'bg-[#10a37f]/20 text-[#10a37f] border border-[#10a37f]/40 font-medium'
+                    ? 'bg-[#177354]/20 text-[#177354] border border-[#177354]/40 font-medium'
                     : 'text-gray-400 hover:text-white hover:bg-gray-800 border border-transparent'
                 }`}
                 title={webSearchEnabled ? 'Web search enabled (will search DuckDuckGo)' : 'Enable live web search'}
