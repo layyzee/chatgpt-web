@@ -1,20 +1,38 @@
 import React, { useState } from 'react';
-import { Plus, MessageSquare, Trash2, Edit2, Check, X, Cpu, LogOut, Shield, Settings, ArrowUpRight } from 'lucide-react';
+import {
+  Edit,
+  MessageSquare,
+  Trash2,
+  Edit2,
+  Check,
+  X,
+  LayoutGrid,
+  Settings,
+  ExternalLink,
+  Lock
+} from 'lucide-react';
+
+function getEngineLabel(modelId = '') {
+  const lower = modelId.toLowerCase();
+  if (lower.includes('gpt-oss') || lower.includes('120b')) return 'GPT-OSS 120B';
+  if (lower.includes('llama') && lower.includes('70b')) return 'Llama 3.3 70B';
+  if (lower.includes('deepseek') || lower.includes('r1')) return 'DeepSeek R1 Distill';
+  return modelId || 'GPT-OSS 120B';
+}
 
 export default function Sidebar({
   conversations,
   activeId,
+  activeView,
+  onNavigate,
   onSelect,
   onNewChat,
   onDelete,
   onRename,
-  models,
   selectedModel,
-  onSelectModel,
   isOpen,
   onClose,
-  onLogout,
-  onOpenAdmin
+  onLogout
 }) {
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
@@ -40,183 +58,218 @@ export default function Sidebar({
 
   const handleConversationClick = (id) => {
     onSelect(id);
-    if (onClose) onClose(); // Auto-close drawer on mobile on item selection
+    if (onClose) onClose();
   };
 
   const handleNewChatClick = () => {
     onNewChat();
-    if (onClose) onClose(); // Auto-close drawer on mobile on new chat
+    if (onClose) onClose();
   };
+
+  const handleNav = (view) => {
+    onNavigate(view);
+    if (onClose) onClose();
+  };
+
+  const engineLabel = getEngineLabel(selectedModel);
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-gpt-border bg-gpt-sidebar transition-transform duration-300 ease-in-out md:static md:w-64 md:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col justify-between gap-6 border-r border-mint-sidebar-border bg-mint-sidebar p-4 text-mint-sidebar-ink transition-transform duration-300 ease-in-out md:static md:translate-x-0 ${
         isOpen ? 'translate-x-0' : '-translate-x-full'
       }`}
     >
-      {/* Brand Header */}
-      <div className="flex items-center justify-between px-3.5 pt-3.5 pb-2">
-        <a href="https://layyzee.github.io/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2.5 text-white font-semibold text-sm tracking-tight leading-none hover:opacity-90 transition-opacity">
-          <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-            <rect x="0.6" y="0.6" width="30.8" height="30.8" rx="7.5" fill="#151824" stroke="#33455B" strokeWidth="1.2"/>
-            <rect x="7" y="8" width="11" height="4" rx="2" fill="#E5DCBD"/>
-            <rect x="10" y="14" width="15" height="4" rx="2" fill="#FFFFFF"/>
-            <rect x="14" y="20" width="11" height="4" rx="2" fill="#177354"/>
-          </svg>
-          <span>BalaGPT</span>
-        </a>
-        <button
-          onClick={onClose}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gpt-border hover:bg-gpt-hover text-gray-400 hover:text-white transition-colors md:hidden"
-          title="Close sidebar"
-        >
-          <X size={16} />
-        </button>
-      </div>
+      <div className="flex flex-col gap-5 min-h-0 flex-1">
+        {/* New Chat Header Row */}
+        <div className="flex items-center justify-between px-1.5 py-1">
+          <button
+            type="button"
+            onClick={handleNewChatClick}
+            className="flex items-center gap-2.5 text-mint-sidebar-ink hover:opacity-90 transition-opacity"
+          >
+            <span
+              className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-mint-sidebar-hover border border-mint-sidebar-border text-mint-ready font-display text-xs font-bold"
+              aria-hidden="true"
+            >
+              B
+            </span>
+            <span className="font-display text-sm font-semibold tracking-tight">New Chat</span>
+          </button>
 
-      {/* Top action: New Chat */}
-      <div className="px-3 pb-3">
-        <button
-          onClick={handleNewChatClick}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-gpt-border bg-gpt-bubble/60 hover:bg-gpt-hover hover:border-gpt-green/60 text-xs font-medium text-white transition-colors"
-        >
-          <Plus size={15} />
-          <span>New chat</span>
-        </button>
-      </div>
-
-      {/* Conversations list */}
-      <div className="flex-1 overflow-y-auto px-2.5 space-y-0.5">
-        <div className="text-[11px] font-medium text-gray-500 px-2.5 py-2">
-          Recent chats
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleNewChatClick}
+              aria-label="Start new chat"
+              title="New chat"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink transition-colors"
+            >
+              <Edit size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close sidebar"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink transition-colors md:hidden"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
-        {conversations.length === 0 ? (
-          <div className="text-xs text-gray-500 px-3 py-4 text-center">
-            No past chats yet. Start a new conversation!
-          </div>
-        ) : (
-          conversations.map((conv) => {
-            const isActive = conv.id === activeId;
-            const isEditing = editingId === conv.id;
+        {/* Today's Recent Threads */}
+        <div className="flex-1 overflow-y-auto flex flex-col gap-1 px-0.5 min-h-0">
+          <span className="px-2 pb-1.5 text-xs font-medium text-mint-sidebar-muted">Today</span>
 
-            return (
-              <div
-                key={conv.id}
-                onClick={() => !isEditing && handleConversationClick(conv.id)}
-                className={`group relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors ${
-                  isActive
-                    ? 'bg-gpt-hover text-white font-medium'
-                    : 'text-gray-300 hover:bg-gpt-hover/60 hover:text-white'
-                }`}
-              >
-                <MessageSquare size={16} className="shrink-0 text-gray-400" />
+          {conversations.length === 0 ? (
+            <div className="text-xs text-mint-sidebar-muted px-2 py-3">
+              No threads yet. Pick a starter card or start typing.
+            </div>
+          ) : (
+            conversations.map((conv) => {
+              const isActive = activeView === 'chat' && conv.id === activeId;
+              const isEditing = editingId === conv.id;
 
-                {isEditing ? (
-                  <div className="flex-1 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="text"
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && saveRename(conv.id, e)}
-                      autoFocus
-                      className="w-full bg-[#1e1e1e] border border-gray-600 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none"
+              return (
+                <div
+                  key={conv.id}
+                  onClick={() => !isEditing && handleConversationClick(conv.id)}
+                  className={`group relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-colors ${
+                    isActive
+                      ? 'bg-mint-sidebar-hover text-mint-sidebar-ink font-medium'
+                      : 'text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <MessageSquare
+                      size={14}
+                      className={`shrink-0 ${isActive ? 'text-mint-ready' : 'text-mint-sidebar-muted'}`}
                     />
-                    <button onClick={(e) => saveRename(conv.id, e)} className="hover:text-green-400">
-                      <Check size={14} />
-                    </button>
-                    <button onClick={cancelRename} className="hover:text-red-400">
-                      <X size={14} />
-                    </button>
+                    {isEditing ? (
+                      <div className="flex-1 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && saveRename(conv.id, e)}
+                          autoFocus
+                          className="w-full bg-[#070908] border border-mint-sidebar-border rounded px-1.5 py-0.5 text-xs text-mint-sidebar-ink focus:outline-none focus:border-mint-ready"
+                        />
+                        <button type="button" onClick={(e) => saveRename(conv.id, e)} className="hover:text-mint-ready">
+                          <Check size={13} />
+                        </button>
+                        <button type="button" onClick={cancelRename} className="hover:text-red-400">
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="truncate">{conv.title}</span>
+                    )}
                   </div>
-                ) : (
-                  <>
-                    <span className="flex-1 truncate">{conv.title}</span>
 
-                    {/* Action buttons on hover / active */}
-                    <div className={`flex items-center gap-1 shrink-0 ${
-                      isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                    }`}>
+                  {!isEditing && (
+                    <div
+                      className={`flex items-center gap-0.5 shrink-0 ${
+                        isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
                       <button
+                        type="button"
                         onClick={(e) => startRename(conv, e)}
                         title="Rename"
-                        className="p-1 hover:text-white text-gray-400"
+                        aria-label="Rename thread"
+                        className="p-1 hover:text-mint-sidebar-ink text-mint-sidebar-muted"
                       >
-                        <Edit2 size={13} />
+                        <Edit2 size={12} />
                       </button>
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           onDelete(conv.id);
                         }}
                         title="Delete"
-                        className="p-1 hover:text-red-400 text-gray-400"
+                        aria-label="Delete thread"
+                        className="p-1 hover:text-red-400 text-mint-sidebar-muted"
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={12} />
                       </button>
                     </div>
-                  </>
-                )}
-              </div>
-            );
-          })
-        )}
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
 
-      {/* Model Selector & Admin Tools in Footer */}
-      <div className="p-3 border-t border-gpt-border bg-[#0B0C12] space-y-2">
-        <div className="text-[11px] font-medium text-gray-500 flex items-center justify-between px-0.5">
-          <span className="flex items-center gap-1.5">
-            <Cpu size={12} /> Model engine
-          </span>
-          <span className="text-[#5eead4] font-normal">Ready</span>
-        </div>
-        <select
-          value={selectedModel}
-          onChange={(e) => onSelectModel(e.target.value)}
-          className="w-full bg-gpt-bubble text-xs text-gray-200 border border-gpt-border rounded-lg p-2 focus:outline-none focus:border-gpt-green cursor-pointer"
-        >
-          {models.map(m => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-
-        {/* Admin Portal Button */}
-        {onOpenAdmin && (
+      {/* Bottom Utility Navigation & Profile/Engine Stack */}
+      <div className="flex flex-col gap-4 pt-4 border-t border-mint-sidebar-border shrink-0">
+        <nav aria-label="Workspace utilities" className="flex flex-col gap-1">
           <button
-            onClick={onOpenAdmin}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-gray-300 hover:text-white hover:bg-gpt-hover transition-colors border border-gpt-border"
+            type="button"
+            onClick={() => handleNav('templates')}
+            className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-left ${
+              activeView === 'templates'
+                ? 'bg-mint-sidebar-hover text-mint-sidebar-ink'
+                : 'text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink'
+            }`}
           >
-            <div className="flex items-center gap-2">
-              <Shield size={14} className="text-[#177354]" />
-              <span>Admin &amp; Devices</span>
+            <LayoutGrid size={16} className={activeView === 'templates' ? 'text-mint-ready' : ''} />
+            <span>Templates</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav('admin')}
+            className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-left ${
+              activeView === 'admin'
+                ? 'bg-mint-sidebar-hover text-mint-sidebar-ink'
+                : 'text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink'
+            }`}
+          >
+            <Settings size={16} className={activeView === 'admin' ? 'text-mint-ready' : ''} />
+            <span>Admin &amp; Devices</span>
+          </button>
+
+          <a
+            href="https://layyzee.github.io/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-medium text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink transition-colors"
+          >
+            <ExternalLink size={16} />
+            <span>Portfolio</span>
+          </a>
+
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-medium text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink transition-colors text-left"
+            >
+              <Lock size={16} />
+              <span>Lock Instance</span>
+            </button>
+          )}
+        </nav>
+
+        {/* User & Engine Identity */}
+        <div className="pt-3 border-t border-mint-sidebar-border flex flex-col gap-2.5 px-2">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-mint-emerald text-mint-on-emerald font-display text-xs font-semibold shrink-0">
+              B
+            </span>
+            <div className="flex flex-col min-w-0">
+              <span className="text-xs font-semibold text-mint-sidebar-ink truncate">Bala</span>
+              <span className="text-xs text-mint-sidebar-muted truncate font-mono">Groq Cloud</span>
             </div>
-            <Settings size={13} className="text-gray-400" />
-          </button>
-        )}
-
-        <a
-          href="https://layyzee.github.io/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-gpt-hover transition-colors"
-        >
-          <span>Back to Portfolio</span>
-          <ArrowUpRight size={13} />
-        </a>
-
-        {/* Lock / Sign Out Button */}
-        {onLogout && (
-          <button
-            onClick={onLogout}
-            className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-gpt-hover transition-colors"
-          >
-            <span>Lock / Sign Out</span>
-            <LogOut size={13} />
-          </button>
-        )}
+          </div>
+          <div className="flex items-center gap-2 text-xs text-mint-sidebar-muted font-mono">
+            <span className="w-1.5 h-1.5 rounded-full bg-mint-ready shrink-0" aria-hidden="true" />
+            <span className="truncate">{engineLabel} Ready</span>
+          </div>
+        </div>
       </div>
     </aside>
   );

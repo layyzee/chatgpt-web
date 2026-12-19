@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import ChatView from './components/ChatView.jsx';
+import TemplatesView from './components/TemplatesView.jsx';
+import AdminView from './components/AdminView.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
-import AdminModal from './components/AdminModal.jsx';
 
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem('chatgpt_token') || '');
@@ -10,19 +11,33 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('balagpt_theme');
+    return ['light', 'dark', 'night', 'pastel', 'glass'].includes(saved) ? saved : 'light';
+  });
+
+  const [activeView, setActiveView] = useState('chat'); // 'chat' | 'templates' | 'admin'
+  const [draftPrompt, setDraftPrompt] = useState('');
+
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSearchingWeb, setIsSearchingWeb] = useState(false);
-  const [models, setModels] = useState([{ id: 'llama3.2:3b', name: 'Llama 3.2 3B (Local 100% Offline)' }]);
-  const [selectedModel, setSelectedModel] = useState('llama3.2:3b');
+  const [models, setModels] = useState([
+    { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq Cloud)' }
+  ]);
+  const [selectedModel, setSelectedModel] = useState('openai/gpt-oss-120b');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
 
   const abortControllerRef = useRef(null);
 
-  // Helper for authenticated fetch
+  // Persist 5-mode theme across all 5 views
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('balagpt_theme', theme);
+  }, [theme]);
+
   const authFetch = async (url, options = {}) => {
     const headers = {
       ...options.headers,
@@ -37,7 +52,6 @@ export default function App() {
     return res;
   };
 
-  // Check auth status on mount or token change
   useEffect(() => {
     checkAuthStatus();
   }, [token]);
@@ -68,6 +82,7 @@ export default function App() {
     setToken(newToken);
     setIsAuthenticated(true);
     setIsAuthSetup(true);
+    setActiveView('chat');
   };
 
   const handleLogout = async () => {
@@ -80,6 +95,7 @@ export default function App() {
     setConversations([]);
     setMessages([]);
     setActiveId(null);
+    setActiveView('chat');
   };
 
   const fetchConversations = async () => {
@@ -101,7 +117,9 @@ export default function App() {
         const data = await res.json();
         if (data.models && data.models.length > 0) {
           setModels(data.models);
-          setSelectedModel(data.models[0].id);
+          setSelectedModel((prev) =>
+            data.models.some((m) => m.id === prev) ? prev : data.models[0].id
+          );
         }
       }
     } catch (err) {
@@ -111,6 +129,7 @@ export default function App() {
 
   const handleSelectConversation = async (id) => {
     if (isGenerating) handleStop();
+    setActiveView('chat');
     setActiveId(id);
     try {
       const res = await authFetch(`/api/conversations/${id}/messages`);
@@ -125,14 +144,25 @@ export default function App() {
 
   const handleNewChat = () => {
     if (isGenerating) handleStop();
+    setActiveView('chat');
     setActiveId(null);
     setMessages([]);
   };
 
+  const handleLaunchTemplate = (prompt) => {
+    if (isGenerating) handleStop();
+    setActiveId(null);
+    setMessages([]);
+    setDraftPrompt(prompt);
+    setActiveView('chat');
+  };
+
+  const handleClearDraft = useCallback(() => setDraftPrompt(''), []);
+
   const handleDeleteConversation = async (id) => {
     try {
       await authFetch(`/api/conversations/${id}`, { method: 'DELETE' });
-      setConversations(prev => prev.filter(c => c.id !== id));
+      setConversations((prev) => prev.filter((c) => c.id !== id));
       if (activeId === id) {
         handleNewChat();
       }
@@ -148,7 +178,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: newTitle })
       });
-      setConversations(prev => prev.map(c => c.id === id ? { ...c, title: newTitle } : c));
+      setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c)));
     } catch (err) {
       console.error('Failed to rename conversation:', err);
     }
@@ -168,18 +198,16 @@ export default function App() {
 
     let convId = activeId;
 
-    // Create a new conversation if on home screen
     if (!convId) {
       convId = crypto.randomUUID();
       setActiveId(convId);
-      const newConv = { id: convId, title: text.slice(0, 30), created_at: Date.now() };
-      setConversations(prev => [newConv, ...prev]);
+      const newConv = { id: convId, title: text.slice(0, 32), created_at: Date.now() };
+      setConversations((prev) => [newConv, ...prev]);
     }
 
-    // Append user message immediately
     const userMsg = { id: crypto.randomUUID(), role: 'user', content: text };
     const initialAssistantMsg = { id: crypto.randomUUID(), role: 'assistant', content: '' };
-    setMessages(prev => [...prev, userMsg, initialAssistantMsg]);
+    setMessages((prev) => [...prev, userMsg, initialAssistantMsg]);
     setIsGenerating(true);
 
     abortControllerRef.current = new AbortController();
@@ -211,7 +239,7 @@ export default function App() {
         if (done) break;
 
         const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split('\n').filter(line => line.startsWith('data: '));
+        const lines = chunk.split('\n').filter((line) => line.startsWith('data: '));
 
         for (const line of lines) {
           const payload = line.replace('data: ', '').trim();
@@ -219,38 +247,32 @@ export default function App() {
 
           try {
             const parsed = JSON.parse(payload);
-            if (parsed.searching) {
-              setIsSearchingWeb(true);
-            }
-            if (parsed.searchResultsCount) {
-              setIsSearchingWeb(false);
-            }
+            if (parsed.searching) setIsSearchingWeb(true);
+            if (parsed.searchResultsCount) setIsSearchingWeb(false);
             if (parsed.chunk) {
               setIsSearchingWeb(false);
               accumulated += parsed.chunk;
-              setMessages(prev => {
+              setMessages((prev) => {
                 const next = [...prev];
-                next[next.length - 1] = {
-                  ...next[next.length - 1],
-                  content: accumulated
-                };
+                next[next.length - 1] = { ...next[next.length - 1], content: accumulated };
                 return next;
               });
             }
             if (parsed.titleUpdated) {
-              setConversations(prev => prev.map(c => c.id === convId ? { ...c, title: parsed.titleUpdated } : c));
+              setConversations((prev) =>
+                prev.map((c) => (c.id === convId ? { ...c, title: parsed.titleUpdated } : c))
+              );
             }
           } catch {}
         }
       }
     } catch (err) {
       if (err.name !== 'AbortError') {
-        console.error('Streaming error:', err);
-        setMessages(prev => {
+        setMessages((prev) => {
           const next = [...prev];
           next[next.length - 1] = {
             ...next[next.length - 1],
-            content: `⚠️ Error: Could not reach the model. ${err.message}`
+            content: `Could not reach the model. ${err.message}`
           };
           return next;
         });
@@ -263,25 +285,37 @@ export default function App() {
     }
   };
 
-  // If loading initial auth state, show minimalist dark splash
+  const handleRegenerate = () => {
+    if (isGenerating || messages.length < 2) return;
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+    if (lastUser) {
+      handleSend(lastUser.content);
+    }
+  };
+
   if (checkingAuth) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-gpt-main text-gray-400">
-        <div className="text-sm">Loading BalaGPT...</div>
+      <div className="flex h-screen w-screen items-center justify-center mint-ambient-bg text-mint-muted">
+        <div className="text-sm font-mono">Loading BalaGPT...</div>
       </div>
     );
   }
 
-  // If not authenticated, show password / setup lock screen
   if (!isAuthenticated) {
-    return <AuthScreen isSetup={isAuthSetup} onAuthSuccess={handleAuthSuccess} />;
+    return (
+      <AuthScreen
+        isSetup={isAuthSetup}
+        onAuthSuccess={handleAuthSuccess}
+        theme={theme}
+        onChangeTheme={setTheme}
+      />
+    );
   }
 
-  const currentTitle = conversations.find(c => c.id === activeId)?.title;
+  const currentTitle = conversations.find((c) => c.id === activeId)?.title;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-gpt-main relative">
-      {/* Mobile Drawer Backdrop */}
+    <div className="flex h-screen w-screen overflow-hidden bg-mint-canvas text-mint-ink relative">
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
@@ -289,42 +323,57 @@ export default function App() {
         />
       )}
 
-      {/* Admin & Device Manager Modal */}
-      <AdminModal
-        isOpen={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        authFetch={authFetch}
-      />
-
-      {/* Sidebar Drawer */}
       <Sidebar
         conversations={conversations}
         activeId={activeId}
+        activeView={activeView}
+        onNavigate={setActiveView}
         onSelect={handleSelectConversation}
         onNewChat={handleNewChat}
         onDelete={handleDeleteConversation}
         onRename={handleRenameConversation}
-        models={models}
         selectedModel={selectedModel}
-        onSelectModel={setSelectedModel}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onLogout={handleLogout}
-        onOpenAdmin={() => setAdminOpen(true)}
       />
 
-      {/* Main Chat Interface */}
-      <ChatView
-        messages={messages}
-        isGenerating={isGenerating}
-        onSend={handleSend}
-        onStop={handleStop}
-        currentTitle={currentTitle}
-        selectedModel={selectedModel}
-        onOpenSidebar={() => setSidebarOpen(true)}
-        onNewChat={handleNewChat}
-        isSearchingWeb={isSearchingWeb}
-      />
+      {activeView === 'templates' ? (
+        <TemplatesView
+          theme={theme}
+          onChangeTheme={setTheme}
+          onOpenSidebar={() => setSidebarOpen(true)}
+          onLaunchTemplate={handleLaunchTemplate}
+        />
+      ) : activeView === 'admin' ? (
+        <AdminView
+          theme={theme}
+          onChangeTheme={setTheme}
+          onOpenSidebar={() => setSidebarOpen(true)}
+          authFetch={authFetch}
+          selectedModel={selectedModel}
+          onSelectModel={setSelectedModel}
+          models={models}
+          onLogout={handleLogout}
+        />
+      ) : (
+        <ChatView
+          messages={messages}
+          isGenerating={isGenerating}
+          onSend={handleSend}
+          onStop={handleStop}
+          onRegenerate={handleRegenerate}
+          currentTitle={currentTitle}
+          selectedModel={selectedModel}
+          onOpenSidebar={() => setSidebarOpen(true)}
+          onNewChat={handleNewChat}
+          isSearchingWeb={isSearchingWeb}
+          theme={theme}
+          onChangeTheme={setTheme}
+          draftPrompt={draftPrompt}
+          onClearDraft={handleClearDraft}
+        />
+      )}
     </div>
   );
 }
