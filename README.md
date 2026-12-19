@@ -10,7 +10,7 @@ A high-performance personal AI with persistent SQLite memory, real-time word-by-
 
 ---
 
-## ✨ Features & Superpowers
+## Features
 
 - **🧠 Multi-Model AI Engine:**
   - **GPT-OSS (120B):** Frontier 120-Billion parameter cloud model running at 800+ tokens/sec via Groq.

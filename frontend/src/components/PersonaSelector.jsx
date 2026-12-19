@@ -89,7 +89,7 @@ export default function PersonaSelector({ currentPersona, onSelectPersona }) {
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute right-0 sm:right-auto sm:left-0 mt-2 w-72 sm:w-80 rounded-2xl border border-gray-700 bg-[#1c1c1f] p-2.5 shadow-2xl z-50 backdrop-blur-md">
+        <div className="absolute right-0 sm:right-auto sm:left-0 mt-2 w-72 sm:w-80 rounded-2xl border border-gray-700 bg-[#1c1c1f] p-2.5 shadow-sm z-50 backdrop-blur-md">
           <div className="flex items-center justify-between px-2 pb-2 mb-1 border-b border-gray-800">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-200">
               <UserCheck size={14} className="text-amber-400" />

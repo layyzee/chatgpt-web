@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, KeyRound, ShieldCheck, Eye, EyeOff, Bot, ArrowRight, Loader2, Sparkles } from 'lucide-react';
+import { Lock, KeyRound, ShieldCheck, Eye, EyeOff, ArrowRight, Loader2 } from 'lucide-react';
 
 export default function AuthScreen({ isSetup, onAuthSuccess }) {
   const [password, setPassword] = useState('');
@@ -83,9 +83,9 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-[#202123] px-4 text-white">
-      <div className="w-full max-w-md rounded-2xl border border-gray-700/60 bg-[#2b2c2f] p-8 shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl border border-gray-700/80 bg-[#2b2c2f] p-8">
         {/* App Icon */}
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#10a37f] text-white shadow-lg shadow-[#10a37f]/20">
+        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#10a37f] text-white">
           {isSetup ? <Lock size={28} /> : <ShieldCheck size={30} />}
         </div>
 
@@ -153,7 +153,7 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#10a37f] py-3 text-sm font-semibold text-white shadow-md transition-all hover:bg-[#0e8e6e] disabled:opacity-50"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#10a37f] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0e8e6e] disabled:opacity-50"
           >
             {loading ? (
               <Loader2 size={18} className="animate-spin" />
@@ -170,10 +170,9 @@ export default function AuthScreen({ isSetup, onAuthSuccess }) {
               type="button"
               onClick={handleRecruiterDemoLogin}
               disabled={loading}
-              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-amber-500/15 hover:from-amber-500/25 hover:to-orange-500/25 text-amber-300 border border-amber-500/30 py-2.5 text-xs font-bold transition-all hover:scale-[1.01] active:scale-[0.99] shadow-xs"
+              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-600/80 bg-[#202123] hover:border-gray-500 text-gray-200 py-2.5 text-xs font-medium transition-colors"
             >
-              <Sparkles size={14} className="text-amber-400" />
-              <span>✨ 1-Click Recruiter Demo Access (12345)</span>
+              <span>Try recruiter demo</span>
             </button>
           )}
         </form>

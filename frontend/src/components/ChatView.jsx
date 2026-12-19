@@ -252,7 +252,7 @@ export default function ChatView({
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-0 mt-1.5 w-44 rounded-xl border border-gray-700 bg-[#26272b] p-1 shadow-2xl z-30">
+                <div className="absolute right-0 mt-1.5 w-44 rounded-xl border border-gray-700 bg-[#26272b] p-1 shadow-sm z-30">
                   <button
                     onClick={exportMarkdown}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-gray-200 hover:bg-gpt-hover text-left transition-colors"
@@ -339,7 +339,7 @@ export default function ChatView({
 
             {/* Live Web Search Activity Indicator */}
             {isSearchingWeb && (
-              <div className="py-3 px-4 flex items-center gap-2 text-xs text-[#10a37f] bg-[#10a37f]/10 rounded-xl max-w-sm my-2 animate-pulse">
+              <div className="py-3 px-4 flex items-center gap-2 text-xs text-[#10a37f] bg-[#10a37f]/10 rounded-xl max-w-sm my-2">
                 <Globe size={14} className="animate-spin" />
                 <span>Searching the live web for real-time information...</span>
               </div>
@@ -355,7 +355,7 @@ export default function ChatView({
         <div className="max-w-3xl mx-auto">
           {/* Document Parsing Loading State */}
           {isParsingDocument && (
-            <div className="mb-2 flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 text-xs text-amber-300 w-fit max-w-full animate-pulse">
+            <div className="mb-2 flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 text-xs text-amber-300 w-fit max-w-full">
               <Loader2 size={14} className="animate-spin text-amber-400 shrink-0" />
               <span>{parseStatus || 'Extracting document text...'}</span>
             </div>
@@ -409,7 +409,7 @@ export default function ChatView({
 
           <form
             onSubmit={handleSubmit}
-            className="relative bg-gpt-input border border-gpt-border rounded-2xl shadow-xl focus-within:border-gray-500 transition-colors"
+            className="relative bg-gpt-input border border-gpt-border rounded-2xl shadow-sm focus-within:border-gray-500 transition-colors"
           >
             {/* Hidden file input */}
             <input
@@ -452,7 +452,7 @@ export default function ChatView({
                 onClick={toggleListening}
                 className={`p-1.5 sm:p-2 rounded-lg transition-colors ${
                   isListening
-                    ? 'text-red-400 bg-red-950/40 animate-pulse'
+                    ? 'text-red-400 bg-red-950/40'
                     : 'text-gray-400 hover:text-white hover:bg-gray-800'
                 }`}
                 title={isListening ? 'Listening... click to stop' : 'Voice input (Dictation)'}

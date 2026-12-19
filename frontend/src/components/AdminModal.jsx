@@ -166,7 +166,7 @@ export default function AdminModal({ isOpen, onClose, authFetch }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="relative flex w-full max-w-xl flex-col rounded-2xl border border-gray-700 bg-[#26272b] shadow-2xl overflow-hidden max-h-[90vh]">
+      <div className="relative flex w-full max-w-xl flex-col rounded-2xl border border-gray-700 bg-[#26272b] shadow-sm overflow-hidden max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-700 px-5 py-4">
           <div className="flex items-center gap-2.5">

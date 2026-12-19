@@ -141,7 +141,7 @@ export default function MessageItem({ message, isStreaming }) {
           <FormattedContent text={message.content} />
 
           {isStreaming && (
-            <span className="inline-block w-2 h-4 ml-1 bg-gray-200 animate-pulse align-middle" />
+            <span className="inline-block w-2 h-4 ml-1 bg-gray-200 align-middle" />
           )}
 
           {/* Action buttons (Copy & Read Aloud) */}
