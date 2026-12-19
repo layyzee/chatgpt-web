@@ -262,7 +262,7 @@ export default function MessageItem({ message, isStreaming }) {
   };
 
   return (
-    <div className={`py-6 px-4 md:px-6 w-full ${isUser ? '' : 'bg-gpt-bubble/40 border-y border-white/5'}`}>
+    <div className={`msg-enter py-6 px-4 md:px-6 w-full ${isUser ? '' : 'bg-gpt-bubble/40 border-y border-white/5'}`}>
       <div className="max-w-3xl mx-auto flex gap-3 sm:gap-4 md:gap-6 items-start">
         {/* Avatar */}
         <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 ${
