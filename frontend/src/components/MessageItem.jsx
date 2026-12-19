@@ -29,6 +29,149 @@ function CodeBlock({ language, code }) {
   );
 }
 
+function renderBlocks(text, keyPrefix) {
+  const lines = text.split('\n');
+  const elements = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      elements.push(<hr key={`${keyPrefix}-hr-${i}`} className="my-4 border-t border-[#263142]" />);
+      i++;
+      continue;
+    }
+
+    // Headings (#, ##, ###, ####)
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const cls = level === 1
+        ? 'text-lg font-bold text-white mt-5 mb-2'
+        : level === 2
+        ? 'text-base font-bold text-white mt-4 mb-2'
+        : 'text-sm font-semibold text-gray-100 mt-3 mb-1.5';
+      elements.push(
+        <h3 key={`${keyPrefix}-h-${i}`} className={cls} dangerouslySetInnerHTML={{ __html: formatInline(headingMatch[2]) }} />
+      );
+      i++;
+      continue;
+    }
+
+    // Blockquote (> ...)
+    if (trimmed.startsWith('> ')) {
+      const quoteLines = [];
+      while (i < lines.length && lines[i].trim().startsWith('> ')) {
+        quoteLines.push(lines[i].trim().slice(2));
+        i++;
+      }
+      elements.push(
+        <blockquote
+          key={`${keyPrefix}-q-${i}`}
+          className="my-3 pl-3.5 pr-3 py-2 border-l-2 border-[#177354] bg-[#161B26] rounded-r-lg text-gray-300 text-sm leading-6"
+          dangerouslySetInnerHTML={{ __html: formatInline(quoteLines.join(' ')) }}
+        />
+      );
+      continue;
+    }
+
+    // Markdown table (| a | b | followed by | --- | --- |)
+    if (trimmed.includes('|') && i + 1 < lines.length && /^\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1].trim())) {
+      const parseRow = (row) =>
+        row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      const headers = parseRow(line);
+      i += 2; // skip header + separator
+      const rows = [];
+      while (i < lines.length && lines[i].trim().includes('|') && lines[i].trim() !== '') {
+        rows.push(parseRow(lines[i]));
+        i++;
+      }
+      elements.push(
+        <div key={`${keyPrefix}-tbl-${i}`} className="my-3 overflow-x-auto rounded-xl border border-[#263142] bg-[#0F0F18]">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead className="bg-[#161B26] border-b border-[#263142]">
+              <tr>
+                {headers.map((h, hIdx) => (
+                  <th key={hIdx} className="px-3.5 py-2.5 font-semibold text-white whitespace-nowrap" dangerouslySetInnerHTML={{ __html: formatInline(h) }} />
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#263142]/70">
+              {rows.map((r, rIdx) => (
+                <tr key={rIdx} className="hover:bg-[#161B26]/60">
+                  {r.map((cell, cIdx) => (
+                    <td key={cIdx} className="px-3.5 py-2.5 text-gray-200 align-top" dangerouslySetInnerHTML={{ __html: formatInline(cell) }} />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    // Unordered list
+    if (/^[-*]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*]\s+/, ''));
+        i++;
+      }
+      elements.push(
+        <ul key={`${keyPrefix}-ul-${i}`} className="list-disc pl-6 space-y-1 my-2 text-gray-200">
+          {items.map((item, iIdx) => (
+            <li key={iIdx} dangerouslySetInnerHTML={{ __html: formatInline(item) }} />
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
+        i++;
+      }
+      elements.push(
+        <ol key={`${keyPrefix}-ol-${i}`} className="list-decimal pl-6 space-y-1 my-2 text-gray-200">
+          {items.map((item, iIdx) => (
+            <li key={iIdx} dangerouslySetInnerHTML={{ __html: formatInline(item) }} />
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    // Regular paragraph (group consecutive plain lines)
+    const paraLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() !== '' &&
+      !/^(#{1,4}\s+|>\s+|[-*]\s+|\d+\.\s+|-{3,}$|\*{3,}$)/.test(lines[i].trim()) &&
+      !(lines[i].trim().includes('|') && i + 1 < lines.length && /^\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1].trim()))
+    ) {
+      paraLines.push(lines[i]);
+      i++;
+    }
+    elements.push(
+      <p key={`${keyPrefix}-p-${i}`} className="my-1.5 whitespace-pre-wrap text-gray-200" dangerouslySetInnerHTML={{ __html: formatInline(paraLines.join('\n')) }} />
+    );
+  }
+
+  return elements;
+}
+
 function FormattedContent({ text }) {
   const parts = text.split(/(```[\s\S]*?```)/g);
 
@@ -43,26 +186,7 @@ function FormattedContent({ text }) {
           return <CodeBlock key={index} language={language} code={code} />;
         }
 
-        const paragraphs = part.split('\n\n').filter(p => p.trim());
-        return (
-          <React.Fragment key={index}>
-            {paragraphs.map((p, pIdx) => {
-              if (p.includes('\n- ') || p.startsWith('- ') || p.includes('\n* ') || p.startsWith('* ')) {
-                const items = p.split(/\n[-*] /).map(s => s.replace(/^[-*] /, ''));
-                return (
-                  <ul key={pIdx} className="list-disc pl-6 space-y-1 my-2">
-                    {items.map((item, iIdx) => (
-                      <li key={iIdx} dangerouslySetInnerHTML={{ __html: formatInline(item) }} />
-                    ))}
-                  </ul>
-                );
-              }
-              return (
-                <p key={pIdx} className="my-1.5 whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: formatInline(p) }} />
-              );
-            })}
-          </React.Fragment>
-        );
+        return <React.Fragment key={index}>{renderBlocks(part, `blk-${index}`)}</React.Fragment>;
       })}
     </div>
   );
@@ -77,8 +201,15 @@ function escapeHtml(str) {
 
 function formatInline(str) {
   let formatted = escapeHtml(str);
+  // Inline code first so we don't accidentally format inside backticks
+  formatted = formatted.replace(/`([^`]+)`/g, '<code class="bg-[#1F2735] px-1.5 py-0.5 rounded text-[13px] font-mono text-gray-200">$1</code>');
+  // Markdown links [label](https://...)
+  formatted = formatted.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-[#5eead4] hover:underline">$1</a>');
+  // Autolinks <https://...>
+  formatted = formatted.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#5eead4] hover:underline break-all">$1</a>');
+  // Bold and italic
   formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-white">$1</strong>');
-  formatted = formatted.replace(/`([^`]+)`/g, '<code class="bg-[#1F2735] px-1.5 py-0.5 rounded text-sm font-mono text-gray-200">$1</code>');
+  formatted = formatted.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?]|$)/g, '$1<em class="italic text-gray-300">$2</em>');
   return formatted;
 }
 
