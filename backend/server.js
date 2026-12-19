@@ -13,7 +13,7 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 function getActiveGroqKey() {
-  return (process.env.GROQ_API_KEY || db.getConfig('groq_api_key') || db.BUILTIN_GROQ_KEY || '').trim();
+  return (process.env.GROQ_API_KEY || db.getConfig('groq_api_key') || '').trim();
 }
 
 app.use(cors());
