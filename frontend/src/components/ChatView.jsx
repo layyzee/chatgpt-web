@@ -83,6 +83,7 @@ export default function ChatView({
   const fileInputRef = useRef(null);
   const recognitionRef = useRef(null);
   const exportMenuRef = useRef(null);
+  const starterGridRef = useRef(null);
 
   // Populate composer when launched from Templates or Starter Cards
   useEffect(() => {
@@ -276,6 +277,95 @@ export default function ChatView({
 
   const isEmpty = messages.length === 0;
 
+  // Pointer-driven mint-emerald gradient border flashlight for starter cards
+  useEffect(() => {
+    if (!isEmpty || !starterGridRef.current) return;
+    const cards = Array.from(starterGridRef.current.querySelectorAll('.flashlight-card'));
+    if (cards.length === 0) return;
+
+    const capable = window.matchMedia('(hover: hover) and (pointer: fine) and (forced-colors: none)');
+    const radius = 255;
+    const visible = new Set();
+    let point = null;
+    let frame = 0;
+
+    const paint = () => {
+      frame = 0;
+      const readings = Array.from(visible).map((card) => [card, card.getBoundingClientRect()]);
+      for (const [card, r] of readings) {
+        const x = point ? point.x - r.left : 0;
+        const y = point ? point.y - r.top : 0;
+        const distance = Math.hypot(Math.max(0, -x, x - r.width), Math.max(0, -y, y - r.height));
+        const near = Boolean(point) && capable.matches && distance < radius;
+        if (near) {
+          card.style.setProperty('--fx', `${x}px`);
+          card.style.setProperty('--fy', `${y}px`);
+        }
+        card.classList.toggle('is-lit', near);
+      }
+    };
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(paint);
+    };
+
+    const clear = () => {
+      point = null;
+      schedule();
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          visible.add(entry.target);
+        } else {
+          visible.delete(entry.target);
+          entry.target.classList.remove('is-lit');
+        }
+      }
+      schedule();
+    });
+    for (const card of cards) observer.observe(card);
+
+    const resizeObserver = new ResizeObserver(schedule);
+    for (const card of cards) resizeObserver.observe(card);
+
+    const onPointerMove = (e) => {
+      if (e.pointerType === 'touch' || !capable.matches) {
+        if (point) clear();
+        return;
+      }
+      point = { x: e.clientX, y: e.clientY };
+      schedule();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) clear();
+    };
+
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
+    document.documentElement.addEventListener('pointerleave', clear);
+    document.addEventListener('pointercancel', clear);
+    window.addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    capable.addEventListener('change', clear);
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      resizeObserver.disconnect();
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('scroll', schedule, { capture: true });
+      document.documentElement.removeEventListener('pointerleave', clear);
+      document.removeEventListener('pointercancel', clear);
+      window.removeEventListener('blur', clear);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      capable.removeEventListener('change', clear);
+      for (const card of cards) card.classList.remove('is-lit');
+    };
+  }, [isEmpty]);
+
   return (
     <div className="flex-1 flex flex-col h-full mint-ambient-bg relative overflow-hidden w-full min-w-0">
       {/* Top Header with Model Label, 5-Mode Theme Switcher & Model Pill */}
@@ -377,14 +467,15 @@ export default function ChatView({
               </div>
 
             {/* 3 Workflow Starter Cards (populate composer on click) */}
-            <section aria-label="Suggested workflows" className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full items-stretch">
+            <section ref={starterGridRef} aria-label="Suggested workflows" className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full items-stretch">
               {STARTER_CARDS.map((card) => (
                 <button
                   key={card.title}
                   type="button"
                   onClick={() => populatePrompt(card.prompt)}
-                  className="theme-glass h-full min-h-[148px] p-5 rounded-2xl bg-mint-surface border border-mint-border hover:border-mint-emerald shadow-sm transition-colors flex flex-col justify-between items-start text-left gap-4"
+                  className="flashlight-card theme-glass h-full min-h-[148px] p-5 rounded-2xl bg-mint-surface border border-mint-border shadow-sm transition-colors flex flex-col justify-between items-start text-left gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-emerald focus-visible:ring-offset-2"
                 >
+                  <span className="flashlight-lamp" aria-hidden="true" />
                   <div className="flex flex-col gap-2">
                     <h2 className="font-display text-sm font-semibold text-mint-ink">{card.title}</h2>
                     <p className="text-xs text-mint-muted leading-relaxed">{card.description}</p>

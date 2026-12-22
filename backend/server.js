@@ -17,7 +17,7 @@ function getActiveGroqKey() {
 }
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 // Helper to extract client metadata (IP, Country, User Agent)
 function getClientMeta(req) {
@@ -69,12 +69,21 @@ function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
   const meta = getClientMeta(req);
+  const info = db.getSessionInfo(token, meta);
 
-  if (!token || !db.validateSession(token, meta)) {
+  if (!token || !info.valid) {
     return res.status(401).json({ error: 'Unauthorized: Session invalid or expired' });
   }
 
   req.currentToken = token;
+  req.isDemo = info.isDemo;
+  next();
+}
+
+function requireNonDemo(req, res, next) {
+  if (req.isDemo) {
+    return res.status(403).json({ error: 'Demo sessions cannot access Admin settings or private backups.' });
+  }
   next();
 }
 
@@ -86,8 +95,8 @@ app.get('/api/auth/status', (req, res) => {
     const authHeader = req.headers.authorization;
     const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
     const meta = getClientMeta(req);
-    const authenticated = isSetup ? db.validateSession(token, meta) : false;
-    res.json({ isSetup, authenticated });
+    const info = isSetup ? db.getSessionInfo(token, meta) : { valid: false, isDemo: false };
+    res.json({ isSetup, authenticated: info.valid, isDemo: info.isDemo });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -147,7 +156,7 @@ app.post('/api/auth/logout', (req, res) => {
 
 // --- Admin Portal & Session Management Endpoints (Protected) ---
 
-app.get('/api/admin/sessions', requireAuth, (req, res) => {
+app.get('/api/admin/sessions', requireAuth, requireNonDemo, (req, res) => {
   try {
     const sessions = db.getAllSessions().map(s => ({
       ...s,
@@ -160,7 +169,7 @@ app.get('/api/admin/sessions', requireAuth, (req, res) => {
   }
 });
 
-app.delete('/api/admin/sessions/:token', requireAuth, (req, res) => {
+app.delete('/api/admin/sessions/:token', requireAuth, requireNonDemo, (req, res) => {
   try {
     db.deleteSession(req.params.token);
     res.json({ success: true });
@@ -169,7 +178,7 @@ app.delete('/api/admin/sessions/:token', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/admin/sessions/revoke-others', requireAuth, (req, res) => {
+app.post('/api/admin/sessions/revoke-others', requireAuth, requireNonDemo, (req, res) => {
   try {
     db.revokeOtherSessions(req.currentToken);
     res.json({ success: true });
@@ -178,7 +187,7 @@ app.post('/api/admin/sessions/revoke-others', requireAuth, (req, res) => {
   }
 });
 
-app.get('/api/admin/stats', requireAuth, (req, res) => {
+app.get('/api/admin/stats', requireAuth, requireNonDemo, (req, res) => {
   try {
     const stats = db.getStats();
     const hasGroqKey = !!getActiveGroqKey();
@@ -188,7 +197,7 @@ app.get('/api/admin/stats', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/admin/change-password', requireAuth, (req, res) => {
+app.post('/api/admin/change-password', requireAuth, requireNonDemo, (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
     if (!newPassword || newPassword.trim().length < 4) {
@@ -201,7 +210,7 @@ app.post('/api/admin/change-password', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/admin/groq-key', requireAuth, (req, res) => {
+app.post('/api/admin/groq-key', requireAuth, requireNonDemo, (req, res) => {
   try {
     const { key } = req.body;
     db.setConfig('groq_api_key', (key || '').trim());
@@ -211,11 +220,28 @@ app.post('/api/admin/groq-key', requireAuth, (req, res) => {
   }
 });
 
+app.get('/api/admin/backup', requireAuth, requireNonDemo, (req, res) => {
+  try {
+    res.json(db.exportBackup());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/restore', requireAuth, requireNonDemo, (req, res) => {
+  try {
+    const result = db.importBackup(req.body);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Invalid backup file' });
+  }
+});
+
 // --- Protected Conversations & Chat Endpoints ---
 
 app.get('/api/conversations', requireAuth, (req, res) => {
   try {
-    const list = db.getConversations();
+    const list = db.getConversations(req.isDemo);
     res.json(list);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -226,7 +252,7 @@ app.post('/api/conversations', requireAuth, (req, res) => {
   try {
     const id = req.body.id || randomUUID();
     const title = req.body.title || 'New Chat';
-    const conv = db.createConversation(id, title);
+    const conv = db.createConversation(id, title, req.isDemo);
     res.status(201).json(conv);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -266,7 +292,9 @@ app.get('/api/models', requireAuth, async (req, res) => {
   let ollamaOnline = false;
 
   try {
-    const response = await fetch('http://localhost:11434/api/tags');
+    const response = await fetch('http://localhost:11434/api/tags', {
+      signal: AbortSignal.timeout(800)
+    });
     if (response.ok) {
       const data = await response.json();
       ollamaOnline = true;
@@ -312,12 +340,12 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
   // Ensure conversation exists
   let conv = db.getConversation(conversationId);
   if (!conv) {
-    conv = db.createConversation(conversationId, message.slice(0, 30));
+    conv = db.createConversation(conversationId, db.formatConversationTitle(message), req.isDemo);
   }
 
   // Save original user message in SQLite
   const userMsgId = randomUUID();
-  db.addMessage(userMsgId, conversationId, 'user', message);
+  db.addMessage(userMsgId, conversationId, 'user', message, req.isDemo);
 
   // Set SSE Headers for real-time word-by-word streaming
   res.setHeader('Content-Type', 'text/event-stream');
@@ -349,6 +377,32 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
 
   let fullResponse = '';
   const assistantMsgId = randomUUID();
+  let clientClosed = false;
+  let assistantSaved = false;
+  const streamAbortController = new AbortController();
+
+  const persistAssistantResponse = (emitTitleUpdate = false) => {
+    if (assistantSaved || !fullResponse.trim()) return;
+    assistantSaved = true;
+    db.addMessage(assistantMsgId, conversationId, 'assistant', fullResponse, req.isDemo);
+
+    const msgCount = db.getMessages(conversationId).length;
+    if (msgCount <= 2) {
+      const title = db.formatConversationTitle(message);
+      db.updateConversationTitle(conversationId, title);
+      if (emitTitleUpdate && !clientClosed && !res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ titleUpdated: title })}\n\n`);
+      }
+    }
+  };
+
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      clientClosed = true;
+      streamAbortController.abort();
+      persistAssistantResponse(false);
+    }
+  });
 
   // Detect if Groq cloud should be used
   const groqKey = getActiveGroqKey();
@@ -360,6 +414,11 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
     : history;
 
   try {
+    if (clientClosed) {
+      if (!res.writableEnded) res.end();
+      return;
+    }
+
     if (isGroqModel && groqKey) {
       // Stream from Groq Cloud (Free 800 tokens/sec Llama 3)
       const targetModel = model === 'cloud-setup-required' ? 'openai/gpt-oss-120b' : model;
@@ -373,7 +432,8 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
           model: targetModel,
           messages: payloadMessages,
           stream: true
-        })
+        }),
+        signal: streamAbortController.signal
       });
 
       if (!groqRes.ok) {
@@ -385,8 +445,9 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
       const decoder = new TextDecoder();
 
       while (true) {
+        if (clientClosed) break;
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done || clientClosed) break;
 
         const chunk = decoder.decode(value, { stream: true });
         const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
@@ -399,7 +460,9 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
             const token = parsed.choices?.[0]?.delta?.content || '';
             if (token) {
               fullResponse += token;
-              res.write(`data: ${JSON.stringify({ chunk: token })}\n\n`);
+              if (!clientClosed && !res.writableEnded) {
+                res.write(`data: ${JSON.stringify({ chunk: token })}\n\n`);
+              }
             }
           } catch {}
         }
@@ -413,7 +476,8 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
           model: model,
           messages: payloadMessages,
           stream: true
-        })
+        }),
+        signal: streamAbortController.signal
       });
 
       if (!ollamaRes.ok) {
@@ -424,8 +488,9 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
       const decoder = new TextDecoder();
 
       while (true) {
+        if (clientClosed) break;
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done || clientClosed) break;
 
         const chunk = decoder.decode(value, { stream: true });
         const lines = chunk.split('\n').filter(line => line.trim());
@@ -436,30 +501,39 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
             const token = parsed.message?.content || '';
             if (token) {
               fullResponse += token;
-              res.write(`data: ${JSON.stringify({ chunk: token })}\n\n`);
+              if (!clientClosed && !res.writableEnded) {
+                res.write(`data: ${JSON.stringify({ chunk: token })}\n\n`);
+              }
             }
           } catch {}
         }
       }
     }
 
-    // Save complete assistant message to SQLite
-    db.addMessage(assistantMsgId, conversationId, 'assistant', fullResponse);
-
-    // Auto-generate title if this is the first turn
-    const msgCount = db.getMessages(conversationId).length;
-    if (msgCount <= 2) {
-      const title = message.trim().slice(0, 32);
-      db.updateConversationTitle(conversationId, title);
-      res.write(`data: ${JSON.stringify({ titleUpdated: title })}\n\n`);
+    if (clientClosed) {
+      persistAssistantResponse(false);
+      if (!res.writableEnded) res.end();
+      return;
     }
 
-    res.write('data: [DONE]\n\n');
-    res.end();
+    // Save complete assistant message to SQLite and auto-generate title on first turn
+    persistAssistantResponse(true);
+
+    if (!res.writableEnded) {
+      res.write('data: [DONE]\n\n');
+      res.end();
+    }
   } catch (err) {
+    if (clientClosed || err?.name === 'AbortError') {
+      persistAssistantResponse(false);
+      if (!res.writableEnded) res.end();
+      return;
+    }
     console.error('Streaming error:', err);
-    res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
-    res.end();
+    if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
+      res.end();
+    }
   }
 });
 

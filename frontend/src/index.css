@@ -159,6 +159,70 @@
   .msg-enter {
     animation: none;
   }
+  .flashlight-lamp {
+    transition-duration: 0s !important;
+  }
+}
+
+/* Pointer-driven mint-emerald gradient border flashlight */
+:root {
+  --flashlight-radius: 255px;
+}
+
+.flashlight-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.flashlight-lamp {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.flashlight-lamp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 1px;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .flashlight-card.is-lit .flashlight-lamp {
+    opacity: 1;
+  }
+  .flashlight-lamp {
+    background: radial-gradient(
+      circle var(--flashlight-radius) at var(--fx, -999px) var(--fy, -999px),
+      rgba(16, 185, 129, 0.08),
+      rgba(16, 185, 129, 0.03) 47%,
+      transparent 72%
+    );
+  }
+  .flashlight-lamp::after {
+    background: radial-gradient(
+      circle var(--flashlight-radius) at var(--fx, -999px) var(--fy, -999px),
+      rgba(52, 211, 153, 0.85),
+      rgba(16, 185, 129, 0.36) 44%,
+      transparent 72%
+    );
+  }
+}
+
+@media (forced-colors: active) {
+  .flashlight-lamp {
+    display: none;
+  }
 }
 
 /* Thin theme-aware scrollbars */

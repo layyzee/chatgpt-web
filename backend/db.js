@@ -15,7 +15,8 @@ db.exec(`
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    is_demo INTEGER DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS messages (
@@ -40,7 +41,8 @@ db.exec(`
     country TEXT DEFAULT 'Local',
     user_agent TEXT DEFAULT '',
     device_name TEXT DEFAULT 'Unknown Device',
-    last_active INTEGER DEFAULT 0
+    last_active INTEGER DEFAULT 0,
+    is_demo INTEGER DEFAULT 0
   );
 
   CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);
@@ -52,6 +54,8 @@ try { db.exec("ALTER TABLE sessions ADD COLUMN country TEXT DEFAULT 'Local'"); }
 try { db.exec("ALTER TABLE sessions ADD COLUMN user_agent TEXT DEFAULT ''"); } catch {}
 try { db.exec("ALTER TABLE sessions ADD COLUMN device_name TEXT DEFAULT 'Unknown Device'"); } catch {}
 try { db.exec("ALTER TABLE sessions ADD COLUMN last_active INTEGER DEFAULT 0"); } catch {}
+try { db.exec("ALTER TABLE sessions ADD COLUMN is_demo INTEGER DEFAULT 0"); } catch {}
+try { db.exec("ALTER TABLE conversations ADD COLUMN is_demo INTEGER DEFAULT 0"); } catch {}
 
 // --- Device Parser Helper ---
 export function parseDevice(ua = '') {
@@ -74,21 +78,21 @@ export function parseDevice(ua = '') {
 
 // --- Conversation & Message Operations ---
 
-export function getConversations() {
-  return db.prepare('SELECT * FROM conversations ORDER BY updated_at DESC').all();
+export function getConversations(isDemo = false) {
+  return db.prepare('SELECT * FROM conversations WHERE COALESCE(is_demo, 0) = ? ORDER BY updated_at DESC').all(isDemo ? 1 : 0);
 }
 
 export function getConversation(id) {
   return db.prepare('SELECT * FROM conversations WHERE id = ?').get(id);
 }
 
-export function createConversation(id, title = 'New Chat') {
+export function createConversation(id, title = 'New Chat', isDemo = false) {
   const now = Date.now();
   db.prepare(`
-    INSERT INTO conversations (id, title, created_at, updated_at)
-    VALUES (?, ?, ?, ?)
-  `).run(id, title, now, now);
-  return { id, title, created_at: now, updated_at: now };
+    INSERT INTO conversations (id, title, created_at, updated_at, is_demo)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(id, title, now, now, isDemo ? 1 : 0);
+  return { id, title, created_at: now, updated_at: now, is_demo: isDemo ? 1 : 0 };
 }
 
 export function updateConversationTitle(id, title) {
@@ -109,11 +113,23 @@ export function getMessages(conversationId) {
   return db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC').all(conversationId);
 }
 
-export function addMessage(id, conversationId, role, content) {
+export function formatConversationTitle(text, maxLength = 48) {
+  const normalized = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!normalized) return 'New Chat';
+  if (normalized.length <= maxLength) return normalized;
+
+  const slice = normalized.slice(0, maxLength);
+  if (normalized[maxLength] === ' ') return slice.trimEnd();
+
+  const lastSpace = slice.lastIndexOf(' ');
+  return lastSpace > 0 ? slice.slice(0, lastSpace).trimEnd() : slice;
+}
+
+export function addMessage(id, conversationId, role, content, isDemo = false) {
   const now = Date.now();
   const conv = getConversation(conversationId);
   if (!conv) {
-    createConversation(conversationId, content.trim().slice(0, 30) || 'New Chat');
+    createConversation(conversationId, formatConversationTitle(content), isDemo);
   }
 
   db.prepare(`
@@ -206,20 +222,20 @@ export function createDemoSession(metadata = {}) {
   const deviceName = `Recruiter Demo (${parseDevice(ua)})`;
 
   db.prepare(`
-    INSERT INTO sessions (token, created_at, expires_at, ip, country, user_agent, device_name, last_active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO sessions (token, created_at, expires_at, ip, country, user_agent, device_name, last_active, is_demo)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
   `).run(token, now, expiresAt, ip, country, ua, deviceName, now);
 
   return { token, expiresAt, deviceName, ip, country, isDemo: true };
 }
 
-export function validateSession(token, metadata = {}) {
-  if (!token) return false;
+export function getSessionInfo(token, metadata = {}) {
+  if (!token) return { valid: false, isDemo: false };
   const row = db.prepare('SELECT * FROM sessions WHERE token = ?').get(token);
-  if (!row) return false;
+  if (!row) return { valid: false, isDemo: false };
   if (row.expires_at < Date.now()) {
     db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
-    return false;
+    return { valid: false, isDemo: false };
   }
 
   // Update last_active
@@ -228,7 +244,7 @@ export function validateSession(token, metadata = {}) {
     const ip = metadata.ip || row.ip;
     const country = metadata.country || row.country;
     const ua = metadata.userAgent || row.user_agent;
-    const deviceName = parseDevice(ua);
+    const deviceName = row.is_demo ? `Recruiter Demo (${parseDevice(ua)})` : parseDevice(ua);
     db.prepare(`
       UPDATE sessions
       SET last_active = ?, ip = ?, country = ?, device_name = ?
@@ -238,7 +254,11 @@ export function validateSession(token, metadata = {}) {
     db.prepare('UPDATE sessions SET last_active = ? WHERE token = ?').run(now, token);
   }
 
-  return true;
+  return { valid: true, isDemo: !!row.is_demo };
+}
+
+export function validateSession(token, metadata = {}) {
+  return getSessionInfo(token, metadata).valid;
 }
 
 export function getAllSessions() {
@@ -287,6 +307,55 @@ export function getStats() {
     databaseSizeKB: dbSize,
     databasePath: dbPath
   };
+}
+
+export function exportBackup() {
+  const conversations = db.prepare('SELECT id, title, created_at, updated_at FROM conversations WHERE COALESCE(is_demo, 0) = 0 ORDER BY created_at ASC').all();
+  const convIds = new Set(conversations.map(c => c.id));
+  const messages = db.prepare('SELECT id, conversation_id, role, content, created_at FROM messages ORDER BY created_at ASC').all()
+    .filter(m => convIds.has(m.conversation_id));
+  return {
+    exportedAt: new Date().toISOString(),
+    version: 1,
+    conversations,
+    messages
+  };
+}
+
+export function importBackup(payload) {
+  const conversations = Array.isArray(payload?.conversations) ? payload.conversations : [];
+  const messages = Array.isArray(payload?.messages) ? payload.messages : [];
+  const insertConv = db.prepare(`
+    INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at, is_demo)
+    VALUES (?, ?, ?, ?, 0)
+  `);
+  const insertMsg = db.prepare(`
+    INSERT OR IGNORE INTO messages (id, conversation_id, role, content, created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+
+  let importedConversations = 0;
+  let importedMessages = 0;
+
+  db.exec('BEGIN');
+  try {
+    for (const c of conversations) {
+      if (!c?.id || !c?.title) continue;
+      const res = insertConv.run(c.id, String(c.title).slice(0, 120), Number(c.created_at) || Date.now(), Number(c.updated_at) || Date.now());
+      importedConversations += res.changes || 0;
+    }
+    for (const m of messages) {
+      if (!m?.id || !m?.conversation_id || !m?.role || typeof m?.content !== 'string') continue;
+      const res = insertMsg.run(m.id, m.conversation_id, m.role, m.content, Number(m.created_at) || Date.now());
+      importedMessages += res.changes || 0;
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  return { importedConversations, importedMessages };
 }
 
 // Seed admin password on fresh database initialization (set ADMIN_PASSWORD in Render env vars)

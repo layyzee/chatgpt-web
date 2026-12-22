@@ -201,7 +201,8 @@ export default function App() {
     if (!convId) {
       convId = crypto.randomUUID();
       setActiveId(convId);
-      const newConv = { id: convId, title: text.slice(0, 32), created_at: Date.now() };
+      const optimisticTitle = text.replace(/\s+/g, ' ').trim().slice(0, 48) || 'New Chat';
+      const newConv = { id: convId, title: optimisticTitle, created_at: Date.now() };
       setConversations((prev) => [newConv, ...prev]);
     }
 
@@ -210,7 +211,9 @@ export default function App() {
     setMessages((prev) => [...prev, userMsg, initialAssistantMsg]);
     setIsGenerating(true);
 
-    abortControllerRef.current = new AbortController();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    let accumulated = '';
 
     try {
       const res = await authFetch('/api/chat/stream', {
@@ -223,7 +226,7 @@ export default function App() {
           webSearch: !!options.webSearch,
           systemPrompt: options.systemPrompt || undefined
         }),
-        signal: abortControllerRef.current.signal
+        signal: controller.signal
       });
 
       if (!res.ok) {
@@ -232,7 +235,6 @@ export default function App() {
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let accumulated = '';
 
       while (true) {
         const { done, value } = await reader.read();
@@ -267,7 +269,12 @@ export default function App() {
         }
       }
     } catch (err) {
-      if (err.name !== 'AbortError') {
+      const wasAborted = err?.name === 'AbortError' || controller.signal.aborted;
+      if (wasAborted) {
+        if (!accumulated.trim()) {
+          setMessages((prev) => prev.filter((m) => m.id !== initialAssistantMsg.id));
+        }
+      } else {
         setMessages((prev) => {
           const next = [...prev];
           next[next.length - 1] = {

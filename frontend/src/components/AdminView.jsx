@@ -83,6 +83,7 @@ export default function AdminView({
   // Groq API Key state
   const [groqKey, setGroqKey] = useState('');
   const [groqLoading, setGroqLoading] = useState(false);
+  const [backupLoading, setBackupLoading] = useState(false);
 
   const instanceHost = typeof window !== 'undefined' ? window.location.host : 'localhost';
   const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
@@ -228,6 +229,59 @@ export default function AdminView({
     const next = !autoLock;
     setAutoLock(next);
     localStorage.setItem('balagpt_autolock', String(next));
+  };
+
+  const handleExportBackup = async () => {
+    setErrorMsg('');
+    setActionMsg('');
+    setBackupLoading(true);
+    try {
+      const res = await authFetch('/api/admin/backup');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to export backup');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `balagpt-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showSuccess(`Exported ${data.conversations?.length || 0} conversations.`);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setBackupLoading(false);
+    }
+  };
+
+  const handleRestoreBackup = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg('');
+    setActionMsg('');
+    setBackupLoading(true);
+    try {
+      const text = await file.text();
+      const payload = JSON.parse(text);
+      const res = await authFetch('/api/admin/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to restore backup');
+      await fetchStats();
+      showSuccess(
+        `Restored ${data.importedConversations || 0} conversations and ${data.importedMessages || 0} messages.`
+      );
+    } catch (err) {
+      showError(err.message || 'Invalid backup JSON file');
+    } finally {
+      setBackupLoading(false);
+    }
   };
 
   // Match engine list with any live backend model IDs
@@ -640,6 +694,35 @@ export default function AdminView({
                     }`}
                   />
                 </button>
+              </div>
+
+              <div className="p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-mint-ink">Backup &amp; Restore Chats (.json)</span>
+                  <span className="text-xs text-mint-muted">
+                    Save conversations before Render redeploys or restore from a JSON backup.
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleExportBackup}
+                    disabled={backupLoading}
+                    className="px-3.5 py-2 rounded-xl border border-mint-border bg-mint-wash text-xs font-medium text-mint-ink hover:border-mint-emerald transition-colors disabled:opacity-50"
+                  >
+                    Export JSON
+                  </button>
+                  <label className="px-3.5 py-2 rounded-xl bg-mint-emerald text-xs font-medium text-mint-on-emerald hover:opacity-90 transition-opacity cursor-pointer">
+                    <span>Restore JSON</span>
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={handleRestoreBackup}
+                      disabled={backupLoading}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="p-4 flex items-center justify-between gap-4">

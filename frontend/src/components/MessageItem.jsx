@@ -1,13 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Copy, Check, ThumbsUp, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 
 function CodeBlock({ language, code }) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard?.writeText(code);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard write may fail if permission is denied
+    }
   };
 
   return (
@@ -16,11 +28,14 @@ function CodeBlock({ language, code }) {
         className="flex items-center justify-between px-4 py-2 text-xs border-b border-white/10"
         style={{ backgroundColor: 'var(--code-header)', color: '#CBD5E1' }}
       >
-        <span className="font-mono">{language || 'text'}</span>
+        <span className="font-mono text-[11px] uppercase tracking-wider text-slate-300">
+          {language || 'text'}
+        </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+          aria-label={copied ? 'Copied code' : 'Copy code'}
+          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
         >
           {copied ? <Check size={13} className="text-mint-ready" /> : <Copy size={13} />}
           <span>{copied ? 'Copied' : 'Copy code'}</span>
@@ -232,8 +247,9 @@ function FormattedContent({ text }) {
         if (part.startsWith('```') && part.endsWith('```')) {
           const lines = part.slice(3, -3).trimStart().split('\n');
           const firstLine = lines[0].trim();
-          const language = /^[a-zA-Z0-9_-]+$/.test(firstLine) ? firstLine : '';
-          const code = language ? lines.slice(1).join('\n') : lines.join('\n');
+          const language = /^[a-zA-Z0-9_+#.-]+$/.test(firstLine) ? firstLine : '';
+          const rawCode = language ? lines.slice(1).join('\n') : lines.join('\n');
+          const code = rawCode.replace(/\n$/, '');
           return <CodeBlock key={index} language={language} code={code} />;
         }
         return <React.Fragment key={index}>{renderBlocks(part, `blk-${index}`)}</React.Fragment>;

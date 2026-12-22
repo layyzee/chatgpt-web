@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Menu, ArrowRight, FileCheck2, Users, Compass, Terminal, FileText, Mail } from 'lucide-react';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 
@@ -74,8 +74,98 @@ const FILTERS = [
 
 export default function TemplatesView({ theme, onChangeTheme, onOpenSidebar, onLaunchTemplate }) {
   const [filter, setFilter] = useState('all');
+  const templatesGridRef = useRef(null);
 
   const visible = filter === 'all' ? TEMPLATES : TEMPLATES.filter((t) => t.category === filter);
+
+  // Pointer-driven mint-emerald gradient border flashlight for template cards
+  useEffect(() => {
+    if (!templatesGridRef.current) return;
+    const cards = Array.from(templatesGridRef.current.querySelectorAll('.flashlight-card'));
+    if (cards.length === 0) return;
+
+    const capable = window.matchMedia('(hover: hover) and (pointer: fine) and (forced-colors: none)');
+    const radius = 255;
+    const visibleCards = new Set();
+    let point = null;
+    let frame = 0;
+
+    const paint = () => {
+      frame = 0;
+      const readings = Array.from(visibleCards).map((card) => [card, card.getBoundingClientRect()]);
+      for (const [card, r] of readings) {
+        const x = point ? point.x - r.left : 0;
+        const y = point ? point.y - r.top : 0;
+        const distance = Math.hypot(Math.max(0, -x, x - r.width), Math.max(0, -y, y - r.height));
+        const near = Boolean(point) && capable.matches && distance < radius;
+        if (near) {
+          card.style.setProperty('--fx', `${x}px`);
+          card.style.setProperty('--fy', `${y}px`);
+        }
+        card.classList.toggle('is-lit', near);
+      }
+    };
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(paint);
+    };
+
+    const clear = () => {
+      point = null;
+      schedule();
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          visibleCards.add(entry.target);
+        } else {
+          visibleCards.delete(entry.target);
+          entry.target.classList.remove('is-lit');
+        }
+      }
+      schedule();
+    });
+    for (const card of cards) observer.observe(card);
+
+    const resizeObserver = new ResizeObserver(schedule);
+    for (const card of cards) resizeObserver.observe(card);
+
+    const onPointerMove = (e) => {
+      if (e.pointerType === 'touch' || !capable.matches) {
+        if (point) clear();
+        return;
+      }
+      point = { x: e.clientX, y: e.clientY };
+      schedule();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) clear();
+    };
+
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
+    document.documentElement.addEventListener('pointerleave', clear);
+    document.addEventListener('pointercancel', clear);
+    window.addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    capable.addEventListener('change', clear);
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      resizeObserver.disconnect();
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('scroll', schedule, { capture: true });
+      document.documentElement.removeEventListener('pointerleave', clear);
+      document.removeEventListener('pointercancel', clear);
+      window.removeEventListener('blur', clear);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      capable.removeEventListener('change', clear);
+      for (const card of cards) card.classList.remove('is-lit');
+    };
+  }, [filter]);
 
   return (
     <div className="flex-1 flex flex-col h-full mint-ambient-bg overflow-hidden min-w-0">
@@ -126,14 +216,15 @@ export default function TemplatesView({ theme, onChangeTheme, onOpenSidebar, onL
             <span className="font-mono text-xs text-mint-muted">Default: GPT-OSS 120B</span>
           </div>
 
-          <section aria-label="Prompt templates" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+          <section ref={templatesGridRef} aria-label="Prompt templates" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
             {visible.map((tpl) => {
               const Icon = tpl.icon;
               return (
                 <article
                   key={tpl.id}
-                  className="theme-glass h-full p-5 rounded-2xl bg-mint-surface border border-mint-border hover:border-mint-emerald shadow-sm transition-colors flex flex-col justify-between gap-4"
+                  className="flashlight-card theme-glass h-full p-5 rounded-2xl bg-mint-surface border border-mint-border shadow-sm transition-colors flex flex-col justify-between gap-4"
                 >
+                  <span className="flashlight-lamp" aria-hidden="true" />
                   <div className="flex flex-col gap-2.5">
                     <div className="flex items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-mint-emerald">
