@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Edit,
   MessageSquare,
@@ -9,8 +9,53 @@ import {
   LayoutGrid,
   Settings,
   ExternalLink,
-  Lock
+  Lock,
+  Search
 } from 'lucide-react';
+
+function parseTimestamp(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') {
+    return value < 1e12 ? value * 1000 : value;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\d+(\.\d+)?$/.test(trimmed)) {
+      const num = Number(trimmed);
+      return num < 1e12 ? num * 1000 : num;
+    }
+    const parsed = Date.parse(trimmed.includes(' ') && !trimmed.includes('T') ? `${trimmed.replace(' ', 'T')}Z` : trimmed);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  return null;
+}
+
+function groupConversationsByDate(conversations) {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfYesterday = startOfToday - 86400000;
+
+  const groups = {
+    Today: [],
+    Yesterday: [],
+    Older: []
+  };
+
+  for (const conv of conversations) {
+    const ts = parseTimestamp(conv.created_at);
+    if (ts !== null && ts >= startOfToday) {
+      groups.Today.push(conv);
+    } else if (ts !== null && ts >= startOfYesterday) {
+      groups.Yesterday.push(conv);
+    } else {
+      groups.Older.push(conv);
+    }
+  }
+
+  return ['Today', 'Yesterday', 'Older']
+    .filter((label) => groups[label].length > 0)
+    .map((label) => ({ label, items: groups[label] }));
+}
 
 function getEngineLabel(modelId = '') {
   const lower = modelId.toLowerCase();
@@ -36,6 +81,15 @@ export default function Sidebar({
 }) {
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredGroups = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = q
+      ? conversations.filter((c) => (c.title || '').toLowerCase().includes(q))
+      : conversations;
+    return groupConversationsByDate(filtered);
+  }, [conversations, searchQuery]);
 
   const startRename = (conv, e) => {
     e.stopPropagation();
@@ -117,88 +171,126 @@ export default function Sidebar({
           </div>
         </div>
 
-        {/* Today's Recent Threads */}
-        <div className="flex-1 overflow-y-auto flex flex-col gap-1 px-0.5 min-h-0">
-          <span className="px-2 pb-1.5 text-xs font-medium text-mint-sidebar-muted">Today</span>
+        {/* Search Threads */}
+        <div className="relative px-0.5">
+          <Search
+            size={14}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mint-sidebar-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search threads..."
+            aria-label="Search conversations"
+            className="w-full rounded-lg bg-mint-sidebar-hover/60 border border-mint-sidebar-border pl-8 pr-7 py-1.5 text-xs text-mint-sidebar-ink placeholder:text-mint-sidebar-muted focus:outline-none focus:border-mint-ready transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-5 h-5 rounded text-mint-sidebar-muted hover:text-mint-sidebar-ink"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
 
+        {/* Grouped Recent Threads */}
+        <div className="flex-1 overflow-y-auto flex flex-col gap-3 px-0.5 min-h-0">
           {conversations.length === 0 ? (
             <div className="text-xs text-mint-sidebar-muted px-2 py-3">
               No threads yet. Pick a starter card or start typing.
             </div>
+          ) : filteredGroups.length === 0 ? (
+            <div className="text-xs text-mint-sidebar-muted px-2 py-3">
+              No matching threads.
+            </div>
           ) : (
-            conversations.map((conv) => {
-              const isActive = activeView === 'chat' && conv.id === activeId;
-              const isEditing = editingId === conv.id;
+            filteredGroups.map((group) => (
+              <div key={group.label} className="flex flex-col gap-1">
+                <span className="px-2 pb-1 text-xs font-medium text-mint-sidebar-muted">
+                  {group.label}
+                </span>
+                {group.items.map((conv) => {
+                  const isActive = activeView === 'chat' && conv.id === activeId;
+                  const isEditing = editingId === conv.id;
 
-              return (
-                <div
-                  key={conv.id}
-                  onClick={() => !isEditing && handleConversationClick(conv.id)}
-                  className={`group relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-colors ${
-                    isActive
-                      ? 'bg-mint-sidebar-hover text-mint-sidebar-ink font-medium'
-                      : 'text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <MessageSquare
-                      size={14}
-                      className={`shrink-0 ${isActive ? 'text-mint-ready' : 'text-mint-sidebar-muted'}`}
-                    />
-                    {isEditing ? (
-                      <div className="flex-1 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="text"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && saveRename(conv.id, e)}
-                          autoFocus
-                          className="w-full bg-[#070908] border border-mint-sidebar-border rounded px-1.5 py-0.5 text-xs text-mint-sidebar-ink focus:outline-none focus:border-mint-ready"
-                        />
-                        <button type="button" onClick={(e) => saveRename(conv.id, e)} className="hover:text-mint-ready">
-                          <Check size={13} />
-                        </button>
-                        <button type="button" onClick={cancelRename} className="hover:text-red-400">
-                          <X size={13} />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="truncate">{conv.title}</span>
-                    )}
-                  </div>
-
-                  {!isEditing && (
+                  return (
                     <div
-                      className={`flex items-center gap-0.5 shrink-0 ${
-                        isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      key={conv.id}
+                      onClick={() => !isEditing && handleConversationClick(conv.id)}
+                      className={`group relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                        isActive
+                          ? 'bg-mint-sidebar-hover text-mint-sidebar-ink font-medium'
+                          : 'text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink'
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={(e) => startRename(conv, e)}
-                        title="Rename"
-                        aria-label="Rename thread"
-                        className="p-1 hover:text-mint-sidebar-ink text-mint-sidebar-muted"
-                      >
-                        <Edit2 size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(conv.id);
-                        }}
-                        title="Delete"
-                        aria-label="Delete thread"
-                        className="p-1 hover:text-red-400 text-mint-sidebar-muted"
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <MessageSquare
+                          size={14}
+                          className={`shrink-0 ${isActive ? 'text-mint-ready' : 'text-mint-sidebar-muted'}`}
+                        />
+                        {isEditing ? (
+                          <div className="flex-1 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              onKeyDown={(e) => e.key === 'Enter' && saveRename(conv.id, e)}
+                              autoFocus
+                              className="w-full bg-[#070908] border border-mint-sidebar-border rounded px-1.5 py-0.5 text-xs text-mint-sidebar-ink focus:outline-none focus:border-mint-ready"
+                            />
+                            <button type="button" onClick={(e) => saveRename(conv.id, e)} className="hover:text-mint-ready">
+                              <Check size={13} />
+                            </button>
+                            <button type="button" onClick={cancelRename} className="hover:text-red-400">
+                              <X size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="truncate">{conv.title}</span>
+                        )}
+                      </div>
+
+                      {!isEditing && (
+                        <div
+                          className={`flex items-center gap-0.5 shrink-0 transition-opacity ${
+                            isActive
+                              ? 'opacity-100'
+                              : 'opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => startRename(conv, e)}
+                            title="Rename"
+                            aria-label="Rename thread"
+                            className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink text-mint-sidebar-muted transition-colors"
+                          >
+                            <Edit2 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDelete(conv.id);
+                            }}
+                            title="Delete"
+                            aria-label="Delete thread"
+                            className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-mint-sidebar-hover hover:text-red-400 text-mint-sidebar-muted transition-colors"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })
+                  );
+                })}
+              </div>
+            ))
           )}
         </div>
       </div>

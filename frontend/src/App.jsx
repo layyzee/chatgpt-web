@@ -295,7 +295,7 @@ export default function App() {
 
   if (checkingAuth) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center mint-ambient-bg text-mint-muted">
+      <div className="flex min-h-[100dvh] w-screen items-center justify-center mint-ambient-bg text-mint-muted">
         <div className="text-sm font-mono">Loading BalaGPT...</div>
       </div>
     );
@@ -315,7 +315,7 @@ export default function App() {
   const currentTitle = conversations.find((c) => c.id === activeId)?.title;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-mint-canvas text-mint-ink relative">
+    <div className="flex h-[100dvh] w-screen overflow-hidden bg-mint-canvas text-mint-ink relative">
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}

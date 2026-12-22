@@ -1,5 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, Laptop, Smartphone, Monitor, Lock, Loader2 } from 'lucide-react';
+import {
+  Menu,
+  Laptop,
+  Smartphone,
+  Monitor,
+  Lock,
+  Loader2,
+  LogOut,
+  Check,
+  AlertTriangle,
+  ExternalLink
+} from 'lucide-react';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 
 const ENGINES = [
@@ -52,7 +63,40 @@ export default function AdminView({
 }) {
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
+  const [revokingOthers, setRevokingOthers] = useState(false);
+
+  const [stats, setStats] = useState(null);
+  const [loadingStats, setLoadingStats] = useState(true);
+
   const [autoLock, setAutoLock] = useState(() => localStorage.getItem('balagpt_autolock') !== 'false');
+
+  // Feedback banners
+  const [actionMsg, setActionMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Change Master Password state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwLoading, setPwLoading] = useState(false);
+
+  // Groq API Key state
+  const [groqKey, setGroqKey] = useState('');
+  const [groqLoading, setGroqLoading] = useState(false);
+
+  const instanceHost = typeof window !== 'undefined' ? window.location.host : 'localhost';
+  const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+  const transportLabel = isHttps ? 'HTTPS' : 'HTTP';
+
+  const showSuccess = (msg) => {
+    setErrorMsg('');
+    setActionMsg(msg);
+  };
+
+  const showError = (msg) => {
+    setActionMsg('');
+    setErrorMsg(msg);
+  };
 
   const fetchSessions = async () => {
     setLoadingSessions(true);
@@ -68,8 +112,23 @@ export default function AdminView({
     }
   };
 
+  const fetchStats = async () => {
+    setLoadingStats(true);
+    try {
+      const res = await authFetch('/api/admin/stats');
+      if (res.ok) {
+        const data = await res.json();
+        setStats(data);
+      }
+    } catch {}
+    finally {
+      setLoadingStats(false);
+    }
+  };
+
   useEffect(() => {
     fetchSessions();
+    fetchStats();
   }, []);
 
   const handleRevoke = async (sessionToken) => {
@@ -77,8 +136,92 @@ export default function AdminView({
       const res = await authFetch(`/api/admin/sessions/${sessionToken}`, { method: 'DELETE' });
       if (res.ok) {
         setSessions((prev) => prev.filter((s) => s.token !== sessionToken));
+        fetchStats();
+        showSuccess('Device session revoked.');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showError(data.error || 'Failed to revoke device.');
       }
-    } catch {}
+    } catch (err) {
+      showError(err.message || 'Failed to revoke device.');
+    }
+  };
+
+  const handleRevokeOthers = async () => {
+    setRevokingOthers(true);
+    try {
+      const res = await authFetch('/api/admin/sessions/revoke-others', { method: 'POST' });
+      if (res.ok) {
+        setSessions((prev) => prev.filter((s) => s.isCurrent));
+        fetchStats();
+        showSuccess('All other devices have been disconnected.');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showError(data.error || 'Failed to revoke other devices.');
+      }
+    } catch (err) {
+      showError(err.message || 'Failed to revoke other devices.');
+    } finally {
+      setRevokingOthers(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setActionMsg('');
+
+    if (newPassword.trim().length < 4) {
+      showError('New password must be at least 4 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showError('New passwords do not match.');
+      return;
+    }
+
+    setPwLoading(true);
+    try {
+      const res = await authFetch('/api/admin/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword: newPassword.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to change password');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      showSuccess('Master password updated.');
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setPwLoading(false);
+    }
+  };
+
+  const handleSaveGroqKey = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setActionMsg('');
+
+    setGroqLoading(true);
+    try {
+      const res = await authFetch('/api/admin/groq-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: groqKey.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save Groq API key');
+      setGroqKey('');
+      await fetchStats();
+      showSuccess('Groq Cloud API key saved.');
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setGroqLoading(false);
+    }
   };
 
   const toggleAutoLock = () => {
@@ -95,9 +238,12 @@ export default function AdminView({
     available: availableIds.size === 0 || availableIds.has(e.id)
   }));
 
+  const otherSessionCount = sessions.filter((s) => !s.isCurrent).length;
+  const groqConfigured = stats?.hasGroqKey;
+
   return (
     <div className="flex-1 flex flex-col h-full mint-ambient-bg overflow-hidden min-w-0">
-      <header className="px-4 sm:px-8 py-4 border-b border-mint-border flex items-center justify-between gap-3 shrink-0">
+      <header className="px-4 sm:px-8 py-4 border-b border-mint-border flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -108,9 +254,11 @@ export default function AdminView({
             <Menu size={18} />
           </button>
           <div className="flex items-baseline gap-2.5 min-w-0">
-            <h1 className="font-display text-base font-semibold text-mint-ink">Admin &amp; Devices</h1>
-            <span className="text-xs text-mint-muted hidden sm:inline font-mono">
-              Private Instance · balagpt.onrender.com
+            <h1 className="font-display text-base font-semibold text-mint-ink whitespace-nowrap">
+              Admin &amp; Devices
+            </h1>
+            <span className="text-xs text-mint-muted hidden sm:inline font-mono truncate">
+              Private Instance · {instanceHost}
             </span>
           </div>
         </div>
@@ -120,6 +268,24 @@ export default function AdminView({
 
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-8">
         <div className="max-w-4xl mx-auto w-full flex flex-col gap-8">
+          {(actionMsg || errorMsg) && (
+            <div
+              role={errorMsg ? 'alert' : 'status'}
+              className={`px-4 py-3 rounded-xl border text-xs flex items-center gap-2 ${
+                errorMsg
+                  ? 'bg-mint-danger-bg border-mint-danger/40 text-mint-danger'
+                  : 'bg-mint-wash border-mint-emerald/40 text-mint-emerald'
+              }`}
+            >
+              {errorMsg ? (
+                <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
+              ) : (
+                <Check size={14} className="shrink-0" aria-hidden="true" />
+              )}
+              <span>{errorMsg || actionMsg}</span>
+            </div>
+          )}
+
           {/* Model & Inference Engine */}
           <section aria-labelledby="engine-heading" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -131,9 +297,20 @@ export default function AdminView({
                   Select the default runtime powering new conversations.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-mint-wash text-mint-emerald text-xs font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-mint-emerald" aria-hidden="true" />
-                <span>Groq Cloud Connected</span>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-mint-wash text-xs font-medium ${
+                  groqConfigured === false ? 'text-mint-muted' : 'text-mint-emerald'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    groqConfigured === false ? 'bg-mint-muted' : 'bg-mint-emerald'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {groqConfigured === false ? 'Groq Key Not Configured' : 'Groq Cloud Connected'}
+                </span>
               </span>
             </div>
 
@@ -167,18 +344,31 @@ export default function AdminView({
 
           {/* Authorized Devices (Real SQLite Sessions) */}
           <section aria-labelledby="devices-heading" className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 id="devices-heading" className="font-display text-sm font-semibold text-mint-ink">
                   Authorized Devices
                 </h2>
                 <p className="text-xs text-mint-muted mt-0.5">
-                  Active SQLite-encrypted sessions unlocked on this instance.
+                  Active SQLite-backed sessions unlocked on this instance.
                 </p>
               </div>
-              <span className="font-mono text-xs text-mint-muted tabular-nums">
-                {sessions.length} active {sessions.length === 1 ? 'session' : 'sessions'}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-xs text-mint-muted tabular-nums">
+                  {sessions.length} active {sessions.length === 1 ? 'session' : 'sessions'}
+                </span>
+                {otherSessionCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleRevokeOthers}
+                    disabled={revokingOthers}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-mint-danger-bg text-xs font-medium text-mint-danger hover:opacity-90 transition-opacity disabled:opacity-50"
+                  >
+                    <LogOut size={13} aria-hidden="true" />
+                    <span>{revokingOthers ? 'Revoking...' : 'Revoke All Other Devices'}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm divide-y divide-mint-border">
@@ -222,7 +412,9 @@ export default function AdminView({
                       </div>
 
                       {s.isCurrent ? (
-                        <span className="font-mono text-xs text-mint-muted shrink-0">TLS 1.3</span>
+                        <span className="font-mono text-xs text-mint-muted shrink-0">
+                          {transportLabel}
+                        </span>
                       ) : (
                         <button
                           type="button"
@@ -236,6 +428,185 @@ export default function AdminView({
                   );
                 })
               )}
+            </div>
+          </section>
+
+          {/* SQLite Database Stats */}
+          <section aria-labelledby="db-stats-heading" className="flex flex-col gap-3">
+            <div>
+              <h2 id="db-stats-heading" className="font-display text-sm font-semibold text-mint-ink">
+                SQLite Database &amp; Storage
+              </h2>
+              <p className="text-xs text-mint-muted mt-0.5">
+                Live counts and storage location for your local SQLite database.
+              </p>
+            </div>
+
+            {loadingStats ? (
+              <div className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-6 flex items-center justify-center gap-2 text-xs text-mint-muted">
+                <Loader2 size={14} className="animate-spin text-mint-emerald" />
+                <span>Loading database stats...</span>
+              </div>
+            ) : stats ? (
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-4">
+                    <div className="font-display text-xl font-semibold text-mint-ink tabular-nums">
+                      {stats.conversations}
+                    </div>
+                    <div className="text-xs text-mint-muted mt-1">Conversations</div>
+                  </div>
+                  <div className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-4">
+                    <div className="font-display text-xl font-semibold text-mint-emerald tabular-nums">
+                      {stats.messages}
+                    </div>
+                    <div className="text-xs text-mint-muted mt-1">Saved Messages</div>
+                  </div>
+                  <div className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-4">
+                    <div className="font-display text-xl font-semibold text-mint-ink tabular-nums">
+                      {stats.activeSessions}
+                    </div>
+                    <div className="text-xs text-mint-muted mt-1">Active Sessions</div>
+                  </div>
+                  <div className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-4">
+                    <div className="font-display text-xl font-semibold text-mint-ink tabular-nums">
+                      {stats.databaseSizeKB} KB
+                    </div>
+                    <div className="text-xs text-mint-muted mt-1">Database Size</div>
+                  </div>
+                </div>
+
+                <div className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-4 flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-mint-ink">Database File Path</span>
+                  <code className="font-mono text-xs text-mint-muted bg-mint-wash px-3 py-2 rounded-lg break-all select-all">
+                    {stats.databasePath}
+                  </code>
+                  <span className="text-xs text-mint-muted">
+                    Copy this single SQLite file to back up your conversations.
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-6 text-center text-xs text-mint-muted">
+                Database stats unavailable.
+              </div>
+            )}
+          </section>
+
+          {/* Cloud API Key & Master Password */}
+          <section aria-labelledby="credentials-heading" className="flex flex-col gap-3">
+            <div>
+              <h2 id="credentials-heading" className="font-display text-sm font-semibold text-mint-ink">
+                Cloud Engine &amp; Access Credentials
+              </h2>
+              <p className="text-xs text-mint-muted mt-0.5">
+                Configure your Groq API key or rotate the workspace master password.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {/* Groq API Key Config */}
+              <form
+                onSubmit={handleSaveGroqKey}
+                className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-5 flex flex-col gap-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-sm font-semibold text-mint-ink">Groq Cloud API Key</h3>
+                  <a
+                    href="https://console.groq.com/keys"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-mint-emerald hover:underline shrink-0"
+                  >
+                    <span>Get Free Key ($0)</span>
+                    <ExternalLink size={11} aria-hidden="true" />
+                  </a>
+                </div>
+                <p className="text-xs text-mint-muted leading-relaxed">
+                  Used for cloud inference when local Ollama is offline.
+                </p>
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="admin-groq-key" className="text-xs font-medium text-mint-ink">
+                    API Key
+                  </label>
+                  <input
+                    id="admin-groq-key"
+                    type="password"
+                    value={groqKey}
+                    onChange={(e) => setGroqKey(e.target.value)}
+                    placeholder={
+                      stats?.hasGroqKey ? '•••••••••••••••• (Key Configured)' : 'Paste gsk_... key'
+                    }
+                    className="w-full rounded-xl border border-mint-border bg-mint-wash px-3.5 py-2 text-sm text-mint-ink placeholder:text-mint-muted focus:border-mint-emerald focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={groqLoading || !groqKey.trim()}
+                  className="self-start px-4 py-2 rounded-xl bg-mint-emerald text-xs font-medium text-mint-on-emerald hover:opacity-90 transition-opacity disabled:opacity-50"
+                >
+                  {groqLoading ? 'Saving...' : 'Save Groq Key'}
+                </button>
+              </form>
+
+              {/* Change Master Password */}
+              <form
+                onSubmit={handleChangePassword}
+                className="theme-glass rounded-2xl bg-mint-surface border border-mint-border shadow-sm p-5 flex flex-col gap-3"
+              >
+                <h3 className="font-display text-sm font-semibold text-mint-ink">
+                  Change Master Password
+                </h3>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="admin-current-pw" className="text-xs font-medium text-mint-ink">
+                    Current Password
+                  </label>
+                  <input
+                    id="admin-current-pw"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                    placeholder="Enter current password"
+                    className="w-full rounded-xl border border-mint-border bg-mint-wash px-3.5 py-2 text-sm text-mint-ink placeholder:text-mint-muted focus:border-mint-emerald focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="admin-new-pw" className="text-xs font-medium text-mint-ink">
+                    New Password
+                  </label>
+                  <input
+                    id="admin-new-pw"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    placeholder="Minimum 4 characters"
+                    className="w-full rounded-xl border border-mint-border bg-mint-wash px-3.5 py-2 text-sm text-mint-ink placeholder:text-mint-muted focus:border-mint-emerald focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="admin-confirm-pw" className="text-xs font-medium text-mint-ink">
+                    Confirm New Password
+                  </label>
+                  <input
+                    id="admin-confirm-pw"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    placeholder="Re-enter new password"
+                    className="w-full rounded-xl border border-mint-border bg-mint-wash px-3.5 py-2 text-sm text-mint-ink placeholder:text-mint-muted focus:border-mint-emerald focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={pwLoading}
+                  className="self-start px-4 py-2 rounded-xl bg-mint-emerald text-xs font-medium text-mint-on-emerald hover:opacity-90 transition-opacity disabled:opacity-50"
+                >
+                  {pwLoading ? 'Updating...' : 'Update Master Password'}
+                </button>
+              </form>
             </div>
           </section>
 

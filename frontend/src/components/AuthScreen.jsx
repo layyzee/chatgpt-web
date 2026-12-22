@@ -80,8 +80,10 @@ export default function AuthScreen({ isSetup, onAuthSuccess, theme, onChangeThem
     }
   };
 
+  const hostLabel = typeof window !== 'undefined' && window.location?.host ? window.location.host : 'BalaGPT';
+
   return (
-    <div className="min-h-screen w-full flex flex-col justify-between mint-ambient-bg px-4 sm:px-6 py-6 text-mint-ink overflow-y-auto">
+    <div className="min-h-[100dvh] w-full flex flex-col justify-between mint-ambient-bg px-4 sm:px-6 py-6 text-mint-ink overflow-y-auto">
       {/* Top Bar with Brand & 5-Mode Theme Switcher */}
       <header className="max-w-5xl mx-auto w-full flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -211,7 +213,7 @@ export default function AuthScreen({ isSetup, onAuthSuccess, theme, onChangeThem
       </main>
 
       <footer className="max-w-5xl mx-auto w-full text-center text-xs text-mint-muted">
-        balagpt.onrender.com · Powered by Groq Cloud
+        {hostLabel} · Powered by Groq Cloud
       </footer>
     </div>
   );

@@ -8,7 +8,6 @@ const TEMPLATES = [
     category: 'delivery',
     label: 'Delivery',
     icon: FileCheck2,
-    uses: '18×',
     temp: '0.2',
     title: 'Audit a user story',
     description: 'Score Jira tickets against INVEST criteria and generate Gherkin acceptance criteria.',
@@ -19,7 +18,6 @@ const TEMPLATES = [
     category: 'delivery',
     label: 'Delivery',
     icon: Users,
-    uses: '12×',
     temp: '0.5',
     title: 'Draft a sprint retro',
     description: 'Build a timeboxed 60-minute retrospective agenda with async prompts for distributed squads.',
@@ -30,7 +28,6 @@ const TEMPLATES = [
     category: 'delivery',
     label: 'Delivery',
     icon: Compass,
-    uses: '24×',
     temp: '0.2',
     title: 'Summarize a blocker',
     description: 'Distill raw Slack threads and incident notes into a crisp update with SLA and owner.',
@@ -41,7 +38,6 @@ const TEMPLATES = [
     category: 'engineering',
     label: 'Engineering',
     icon: Terminal,
-    uses: '9×',
     temp: '0.3',
     title: 'RFC Architecture Brief',
     description: 'Structure a technical RFC with context, trade-offs table, rollout plan, and rollback triggers.',
@@ -52,7 +48,6 @@ const TEMPLATES = [
     category: 'engineering',
     label: 'Engineering',
     icon: FileText,
-    uses: '14×',
     temp: '0.2',
     title: 'CAB Release Notes',
     description: 'Convert completed sprint tickets into clean Change Advisory Board deployment notes.',
@@ -63,7 +58,6 @@ const TEMPLATES = [
     category: 'writing',
     label: 'Writing',
     icon: Mail,
-    uses: '11×',
     temp: '0.4',
     title: 'Stakeholder Status Note',
     description: 'Write a calm, clear bi-weekly delivery update for leadership without jargon.',
@@ -141,12 +135,11 @@ export default function TemplatesView({ theme, onChangeTheme, onOpenSidebar, onL
                   className="theme-glass h-full p-5 rounded-2xl bg-mint-surface border border-mint-border hover:border-mint-emerald shadow-sm transition-colors flex flex-col justify-between gap-4"
                 >
                   <div className="flex flex-col gap-2.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-mint-emerald">
                         <Icon size={15} aria-hidden="true" />
                         <span>{tpl.label}</span>
                       </span>
-                      <span className="font-mono text-xs text-mint-muted">Used {tpl.uses}</span>
                     </div>
                     <h2 className="font-display text-sm font-semibold text-mint-ink">{tpl.title}</h2>
                     <p className="text-xs text-mint-muted leading-relaxed">{tpl.description}</p>
