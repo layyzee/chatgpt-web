@@ -23,7 +23,8 @@ export default function CommandPalette({
   onSelectConversation,
   onNavigate,
   onSelectModel,
-  onChangeTheme
+  onChangeTheme,
+  isDemo = false
 }) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -56,14 +57,18 @@ export default function CommandPalette({
         icon: LayoutGrid,
         run: () => onNavigate('templates')
       },
-      {
-        id: 'act-admin',
-        group: 'Actions',
-        label: 'Open Admin & Devices',
-        hint: 'Settings',
-        icon: Shield,
-        run: () => onNavigate('admin')
-      },
+      ...(!isDemo
+        ? [
+            {
+              id: 'act-admin',
+              group: 'Actions',
+              label: 'Open Admin & Devices',
+              hint: 'Settings',
+              icon: Shield,
+              run: () => onNavigate('admin')
+            }
+          ]
+        : []),
       ...(conversations || []).slice(0, 6).map((c) => ({
         id: `conv-${c.id}`,
         group: 'Recent Chats',

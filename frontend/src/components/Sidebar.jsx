@@ -77,7 +77,8 @@ export default function Sidebar({
   selectedModel,
   isOpen,
   onClose,
-  onLogout
+  onLogout,
+  isDemo = false
 }) {
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
@@ -311,18 +312,20 @@ export default function Sidebar({
             <span>Templates</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleNav('admin')}
-            className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-left ${
-              activeView === 'admin'
-                ? 'bg-mint-sidebar-hover text-mint-sidebar-ink'
-                : 'text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink'
-            }`}
-          >
-            <Settings size={16} className={activeView === 'admin' ? 'text-mint-ready' : ''} />
-            <span>Admin &amp; Devices</span>
-          </button>
+          {!isDemo && (
+            <button
+              type="button"
+              onClick={() => handleNav('admin')}
+              className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-left ${
+                activeView === 'admin'
+                  ? 'bg-mint-sidebar-hover text-mint-sidebar-ink'
+                  : 'text-mint-sidebar-muted hover:bg-mint-sidebar-hover hover:text-mint-sidebar-ink'
+              }`}
+            >
+              <Settings size={16} className={activeView === 'admin' ? 'text-mint-ready' : ''} />
+              <span>Admin &amp; Devices</span>
+            </button>
+          )}
 
           <a
             href="https://layyzee.github.io/"
@@ -353,8 +356,12 @@ export default function Sidebar({
               B
             </span>
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-mint-sidebar-ink truncate">Bala</span>
-              <span className="text-xs text-mint-sidebar-muted truncate font-mono">Groq Cloud</span>
+              <span className="text-xs font-semibold text-mint-sidebar-ink truncate">
+                {isDemo ? 'Recruiter Demo' : 'Bala'}
+              </span>
+              <span className="text-xs text-mint-sidebar-muted truncate font-mono">
+                {isDemo ? 'Sandboxed Session' : 'Groq Cloud'}
+              </span>
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs text-mint-sidebar-muted font-mono">

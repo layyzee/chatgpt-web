@@ -10,6 +10,7 @@ export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem('chatgpt_token') || '');
   const [isAuthSetup, setIsAuthSetup] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isDemo, setIsDemo] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   const [theme, setTheme] = useState(() => {
@@ -67,6 +68,7 @@ export default function App() {
         const data = await res.json();
         setIsAuthSetup(data.isSetup);
         setIsAuthenticated(data.authenticated);
+        setIsDemo(!!data.isDemo);
         if (data.authenticated) {
           fetchConversations();
           fetchModels();
@@ -79,11 +81,12 @@ export default function App() {
     }
   };
 
-  const handleAuthSuccess = (newToken) => {
+  const handleAuthSuccess = (newToken, demoFlag = false) => {
     localStorage.setItem('chatgpt_token', newToken);
     setToken(newToken);
     setIsAuthenticated(true);
     setIsAuthSetup(true);
+    setIsDemo(!!demoFlag);
     setActiveView('chat');
   };
 
@@ -94,6 +97,7 @@ export default function App() {
     localStorage.removeItem('chatgpt_token');
     setToken('');
     setIsAuthenticated(false);
+    setIsDemo(false);
     setConversations([]);
     setMessages([]);
     setActiveId(null);
@@ -358,6 +362,7 @@ export default function App() {
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onLogout={handleLogout}
+        isDemo={isDemo}
       />
 
       {activeView === 'templates' ? (
@@ -367,7 +372,7 @@ export default function App() {
           onOpenSidebar={() => setSidebarOpen(true)}
           onLaunchTemplate={handleLaunchTemplate}
         />
-      ) : activeView === 'admin' ? (
+      ) : activeView === 'admin' && !isDemo ? (
         <AdminView
           theme={theme}
           onChangeTheme={setTheme}
@@ -410,6 +415,7 @@ export default function App() {
         onNavigate={setActiveView}
         onSelectModel={setSelectedModel}
         onChangeTheme={setTheme}
+        isDemo={isDemo}
       />
     </div>
   );

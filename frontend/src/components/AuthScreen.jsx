@@ -19,7 +19,7 @@ export default function AuthScreen({ isSetup, onAuthSuccess, theme, onChangeThem
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not start demo session');
-      onAuthSuccess(data.token);
+      onAuthSuccess(data.token, true);
     } catch (err) {
       setError(err.message);
     } finally {
