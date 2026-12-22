@@ -1,5 +1,5 @@
 // Minimal Service Worker to enable PWA installability and fresh HTML delivery
-const CACHE_NAME = 'balagpt-v2';
+const CACHE_NAME = 'balagpt-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

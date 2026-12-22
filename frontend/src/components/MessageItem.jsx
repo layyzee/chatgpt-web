@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Copy, Check, ThumbsUp, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  ThumbsUp,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink
+} from 'lucide-react';
 
 function CodeBlock({ language, code }) {
   const [copied, setCopied] = useState(false);
@@ -263,6 +273,7 @@ export default function MessageItem({ message, isStreaming, canRegenerate, onReg
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [copied, setCopied] = useState(false);
   const [liked, setLiked] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -333,6 +344,57 @@ export default function MessageItem({ message, isStreaming, canRegenerate, onReg
             <span className="font-mono text-[11px] text-mint-emerald">Streaming...</span>
           )}
         </div>
+
+        {Array.isArray(message.sources) && message.sources.length > 0 && (
+          <div className="mb-3">
+            <button
+              type="button"
+              onClick={() => setSourcesOpen((prev) => !prev)}
+              aria-expanded={sourcesOpen}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-mint-border bg-mint-wash text-xs font-medium text-mint-ink hover:border-mint-emerald transition-colors"
+            >
+              {sourcesOpen ? (
+                <ChevronDown size={13} className="text-mint-muted shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronRight size={13} className="text-mint-muted shrink-0" aria-hidden="true" />
+              )}
+              <span>Sources ({message.sources.length})</span>
+            </button>
+
+            {sourcesOpen && (
+              <ul className="mt-2 rounded-xl border border-mint-border bg-mint-wash/60 divide-y divide-mint-border">
+                {message.sources.map((src, idx) => {
+                  const safeUrl =
+                    typeof src?.url === 'string' && /^https?:\/\//i.test(src.url) ? src.url : null;
+                  return (
+                    <li key={safeUrl || idx} className="px-3 py-2 flex flex-col gap-0.5">
+                      {safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-mint-emerald hover:underline w-fit max-w-full"
+                        >
+                          <span className="truncate">{src.title || safeUrl}</span>
+                          <ExternalLink size={11} className="shrink-0" aria-hidden="true" />
+                        </a>
+                      ) : (
+                        <span className="text-xs font-medium text-mint-ink truncate">
+                          {src?.title || 'Source'}
+                        </span>
+                      )}
+                      {src?.snippet && (
+                        <p className="text-xs text-mint-muted leading-relaxed line-clamp-2">
+                          {src.snippet}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
 
         <FormattedContent text={message.content} />
 

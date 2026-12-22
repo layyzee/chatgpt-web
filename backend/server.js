@@ -30,6 +30,56 @@ function getClientMeta(req) {
   return { ip, country, userAgent };
 }
 
+function decodeHtmlText(raw) {
+  return String(raw || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeDuckDuckGoUrl(rawHref) {
+  if (!rawHref) return '';
+  let href = decodeHtmlText(rawHref);
+  if (href.startsWith('//')) href = `https:${href}`;
+  try {
+    const parsed = new URL(href);
+    if (parsed.hostname.includes('duckduckgo.com') && parsed.pathname.startsWith('/l/')) {
+      const target = parsed.searchParams.get('uddg');
+      if (target) href = target;
+    }
+    return /^https?:\/\//i.test(href) ? href : '';
+  } catch {
+    return '';
+  }
+}
+
+function formatGroqError(status, errText) {
+  let detail = '';
+  try {
+    const parsed = JSON.parse(errText);
+    detail = parsed?.error?.message || '';
+  } catch {
+    detail = String(errText || '').trim();
+  }
+
+  if (status === 429) {
+    return `Groq rate limit reached (429). Please wait a few seconds and retry, or switch models.${detail ? ` (${detail})` : ''}`;
+  }
+  if (status === 401) {
+    return 'Groq API key is invalid or expired (401). Please update your Groq API key in the Admin Portal.';
+  }
+  if (status === 413) {
+    return `Request too large for this Groq model (413). Try a shorter message or start a new chat.${detail ? ` (${detail})` : ''}`;
+  }
+  return `Groq API Error (${status}): ${detail || 'Unexpected upstream error'}`;
+}
+
 // Zero-cost DuckDuckGo Web Search Scraper
 async function searchWeb(query) {
   try {
@@ -41,19 +91,38 @@ async function searchWeb(query) {
     });
     if (!res.ok) return [];
     const html = await res.text();
-    const snippets = [];
-    const regex = /<a class="result__snippet[^>]*>([\s\S]*?)<\/a>/g;
+    const sources = [];
+    const titleRegex = /<a([^>]*class="[^"]*result__a[^"]*"[^>]*)>([\s\S]*?)<\/a>/g;
+    const matches = [];
     let match;
-    while ((match = regex.exec(html)) !== null && snippets.length < 4) {
-      const text = match[1]
-        .replace(/<[^>]+>/g, '')
-        .replace(/&#x27;/g, "'")
-        .replace(/&quot;/g, '"')
-        .replace(/&amp;/g, '&')
-        .trim();
-      if (text) snippets.push(text);
+    while ((match = titleRegex.exec(html)) !== null) {
+      matches.push({
+        attrs: match[1],
+        titleHtml: match[2],
+        start: match.index,
+        end: match.index + match[0].length
+      });
     }
-    return snippets;
+
+    for (let i = 0; i < matches.length && sources.length < 4; i++) {
+      const curr = matches[i];
+      const nextStart = i + 1 < matches.length ? matches[i + 1].start : curr.end + 1500;
+      const block = html.slice(curr.end, Math.min(nextStart, curr.end + 1500));
+      const hrefMatch = curr.attrs.match(/href="([^"]*)"/i);
+      const resultUrl = normalizeDuckDuckGoUrl(hrefMatch?.[1] || '');
+      const title = decodeHtmlText(curr.titleHtml);
+      const snippetMatch = block.match(/<(?:a|div|span)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div|span)>/i);
+      const snippet = decodeHtmlText(snippetMatch?.[1] || '');
+
+      if (resultUrl && (title || snippet)) {
+        sources.push({
+          title: title || resultUrl,
+          url: resultUrl,
+          snippet
+        });
+      }
+    }
+    return sources;
   } catch (err) {
     console.error('Web search error:', err);
     return [];
@@ -191,7 +260,7 @@ app.get('/api/admin/stats', requireAuth, requireNonDemo, (req, res) => {
   try {
     const stats = db.getStats();
     const hasGroqKey = !!getActiveGroqKey();
-    res.json({ ...stats, hasGroqKey });
+    res.json({ ...stats, hasGroqKey, envPasswordSet: !!process.env.ADMIN_PASSWORD });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -261,7 +330,11 @@ app.post('/api/conversations', requireAuth, (req, res) => {
 
 app.get('/api/conversations/:id/messages', requireAuth, (req, res) => {
   try {
-    const messages = db.getMessages(req.params.id);
+    const conv = db.getConversation(req.params.id, req.isDemo);
+    if (!conv) {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
+    const messages = db.getMessages(req.params.id, req.isDemo);
     res.json(messages);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -271,7 +344,10 @@ app.get('/api/conversations/:id/messages', requireAuth, (req, res) => {
 app.patch('/api/conversations/:id', requireAuth, (req, res) => {
   try {
     const { title } = req.body;
-    db.updateConversationTitle(req.params.id, title);
+    const updated = db.updateConversationTitle(req.params.id, title, req.isDemo);
+    if (!updated) {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
     res.json({ success: true, title });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -280,7 +356,10 @@ app.patch('/api/conversations/:id', requireAuth, (req, res) => {
 
 app.delete('/api/conversations/:id', requireAuth, (req, res) => {
   try {
-    db.deleteConversation(req.params.id);
+    const deleted = db.deleteConversation(req.params.id, req.isDemo);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -337,9 +416,12 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'conversationId and message are required' });
   }
 
-  // Ensure conversation exists
-  let conv = db.getConversation(conversationId);
+  // Ensure conversation exists within the caller's demo/non-demo scope
+  let conv = db.getConversation(conversationId, req.isDemo);
   if (!conv) {
+    if (db.conversationExists(conversationId)) {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
     conv = db.createConversation(conversationId, db.formatConversationTitle(message), req.isDemo);
   }
 
@@ -353,7 +435,7 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
   res.setHeader('Connection', 'keep-alive');
 
   // Load message history from DB for context
-  let history = db.getMessages(conversationId).map(m => ({
+  let history = db.getMessages(conversationId, req.isDemo).map(m => ({
     role: m.role,
     content: m.content
   }));
@@ -362,11 +444,11 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
   if (webSearch) {
     res.write(`data: ${JSON.stringify({ searching: true })}\n\n`);
     const cleanQuery = message.replace(/\[Attached Document:[\s\S]*?```/g, '').trim().slice(0, 100);
-    const snippets = await searchWeb(cleanQuery || message.slice(0, 60));
+    const sources = await searchWeb(cleanQuery || message.slice(0, 60));
     
-    if (snippets.length > 0) {
-      res.write(`data: ${JSON.stringify({ searchResultsCount: snippets.length })}\n\n`);
-      const searchContext = snippets.map((s, i) => `[Source ${i+1}]: ${s}`).join('\n\n');
+    if (sources.length > 0) {
+      res.write(`data: ${JSON.stringify({ searchResultsCount: sources.length, searchSources: sources })}\n\n`);
+      const searchContext = sources.map((s, i) => `[Source ${i + 1}] ${s.title} (${s.url}): ${s.snippet}`).join('\n\n');
       const enrichedPrompt = `${message}\n\n[Real-Time Live Web Search Information]:\n${searchContext}\n\nPlease answer the user accurately using the live search findings above.`;
       
       if (history.length > 0) {
@@ -386,10 +468,10 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
     assistantSaved = true;
     db.addMessage(assistantMsgId, conversationId, 'assistant', fullResponse, req.isDemo);
 
-    const msgCount = db.getMessages(conversationId).length;
+    const msgCount = db.getMessages(conversationId, req.isDemo).length;
     if (msgCount <= 2) {
       const title = db.formatConversationTitle(message);
-      db.updateConversationTitle(conversationId, title);
+      db.updateConversationTitle(conversationId, title, req.isDemo);
       if (emitTitleUpdate && !clientClosed && !res.writableEnded) {
         res.write(`data: ${JSON.stringify({ titleUpdated: title })}\n\n`);
       }
@@ -438,7 +520,7 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
 
       if (!groqRes.ok) {
         const errText = await groqRes.text();
-        throw new Error(`Groq API Error (${groqRes.status}): ${errText}`);
+        throw new Error(formatGroqError(groqRes.status, errText));
       }
 
       const reader = groqRes.body.getReader();

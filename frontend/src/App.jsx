@@ -12,6 +12,9 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [slowAuth, setSlowAuth] = useState(false);
+  const [swUpdateReady, setSwUpdateReady] = useState(() => Boolean(window.__balagptSwUpdateReady));
+  const [lastError, setLastError] = useState(null);
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('balagpt_theme');
@@ -34,6 +37,24 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const abortControllerRef = useRef(null);
+  const lastFailedRequestRef = useRef(null);
+
+  // Show cold-start hint if initial auth check takes >3s (e.g. Render free tier wake-up)
+  useEffect(() => {
+    if (!checkingAuth) {
+      setSlowAuth(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowAuth(true), 3000);
+    return () => clearTimeout(timer);
+  }, [checkingAuth]);
+
+  // Listen for Service Worker controllerchange update notifications from main.jsx
+  useEffect(() => {
+    const onUpdateReady = () => setSwUpdateReady(true);
+    window.addEventListener('balagpt:sw-update-ready', onUpdateReady);
+    return () => window.removeEventListener('balagpt:sw-update-ready', onUpdateReady);
+  }, []);
 
   // Persist 5-mode theme across all 5 views
   useEffect(() => {
@@ -135,6 +156,8 @@ export default function App() {
 
   const handleSelectConversation = async (id) => {
     if (isGenerating) handleStop();
+    setLastError(null);
+    lastFailedRequestRef.current = null;
     setActiveView('chat');
     setActiveId(id);
     try {
@@ -150,6 +173,8 @@ export default function App() {
 
   const handleNewChat = () => {
     if (isGenerating) handleStop();
+    setLastError(null);
+    lastFailedRequestRef.current = null;
     setActiveView('chat');
     setActiveId(null);
     setMessages([]);
@@ -228,11 +253,14 @@ export default function App() {
     const userMsg = { id: crypto.randomUUID(), role: 'user', content: text };
     const initialAssistantMsg = { id: crypto.randomUUID(), role: 'assistant', content: '' };
     setMessages((prev) => [...prev, userMsg, initialAssistantMsg]);
+    setLastError(null);
+    lastFailedRequestRef.current = null;
     setIsGenerating(true);
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
     let accumulated = '';
+    let sources = null;
 
     try {
       const res = await authFetch('/api/chat/stream', {
@@ -249,7 +277,8 @@ export default function App() {
       });
 
       if (!res.ok) {
-        throw new Error(`Server returned error: ${res.status}`);
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.error || `Server returned error: ${res.status}`);
       }
 
       const reader = res.body.getReader();
@@ -266,25 +295,45 @@ export default function App() {
           const payload = line.replace('data: ', '').trim();
           if (payload === '[DONE]') break;
 
+          let parsed;
           try {
-            const parsed = JSON.parse(payload);
-            if (parsed.searching) setIsSearchingWeb(true);
-            if (parsed.searchResultsCount) setIsSearchingWeb(false);
-            if (parsed.chunk) {
-              setIsSearchingWeb(false);
-              accumulated += parsed.chunk;
-              setMessages((prev) => {
-                const next = [...prev];
-                next[next.length - 1] = { ...next[next.length - 1], content: accumulated };
-                return next;
-              });
-            }
-            if (parsed.titleUpdated) {
-              setConversations((prev) =>
-                prev.map((c) => (c.id === convId ? { ...c, title: parsed.titleUpdated } : c))
-              );
-            }
-          } catch {}
+            parsed = JSON.parse(payload);
+          } catch {
+            continue;
+          }
+
+          if (parsed.searching) setIsSearchingWeb(true);
+          if (parsed.searchResultsCount !== undefined) setIsSearchingWeb(false);
+          if (Array.isArray(parsed.searchSources)) {
+            setIsSearchingWeb(false);
+            sources = parsed.searchSources;
+            setMessages((prev) => {
+              const next = [...prev];
+              next[next.length - 1] = { ...next[next.length - 1], sources };
+              return next;
+            });
+          }
+          if (parsed.error) {
+            throw new Error(parsed.error);
+          }
+          if (parsed.chunk) {
+            setIsSearchingWeb(false);
+            accumulated += parsed.chunk;
+            setMessages((prev) => {
+              const next = [...prev];
+              next[next.length - 1] = {
+                ...next[next.length - 1],
+                content: accumulated,
+                ...(sources ? { sources } : {})
+              };
+              return next;
+            });
+          }
+          if (parsed.titleUpdated) {
+            setConversations((prev) =>
+              prev.map((c) => (c.id === convId ? { ...c, title: parsed.titleUpdated } : c))
+            );
+          }
         }
       }
     } catch (err) {
@@ -294,11 +343,16 @@ export default function App() {
           setMessages((prev) => prev.filter((m) => m.id !== initialAssistantMsg.id));
         }
       } else {
+        const errorMessage = err?.message || 'Could not reach the model.';
+        setLastError(errorMessage);
+        lastFailedRequestRef.current = { text, options };
         setMessages((prev) => {
           const next = [...prev];
           next[next.length - 1] = {
             ...next[next.length - 1],
-            content: `Could not reach the model. ${err.message}`
+            content: accumulated.trim()
+              ? `${accumulated}\n\n> Error: ${errorMessage}`
+              : `Could not reach the model. ${errorMessage}`
           };
           return next;
         });
@@ -319,22 +373,77 @@ export default function App() {
     }
   };
 
+  const handleRetry = () => {
+    if (isGenerating) return;
+    const failed = lastFailedRequestRef.current;
+    if (failed) {
+      setMessages((prev) => {
+        if (
+          prev.length >= 2 &&
+          prev[prev.length - 1].role === 'assistant' &&
+          prev[prev.length - 2].role === 'user'
+        ) {
+          return prev.slice(0, -2);
+        }
+        return prev;
+      });
+      setLastError(null);
+      lastFailedRequestRef.current = null;
+      handleSend(failed.text, failed.options);
+      return;
+    }
+    handleRegenerate();
+  };
+
+  const updateBanner = swUpdateReady ? (
+    <div
+      role="status"
+      className="fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-xl border border-mint-border bg-mint-surface px-3.5 py-2 text-xs text-mint-ink"
+    >
+      <span className="font-medium">Update ready</span>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        className="rounded-lg bg-mint-accent px-2.5 py-1 font-medium text-mint-on-accent hover:bg-mint-accent-hover transition-colors"
+      >
+        Reload
+      </button>
+      <button
+        type="button"
+        onClick={() => setSwUpdateReady(false)}
+        aria-label="Dismiss update notice"
+        className="text-mint-muted hover:text-mint-ink px-1"
+      >
+        ×
+      </button>
+    </div>
+  ) : null;
+
   if (checkingAuth) {
     return (
-      <div className="flex min-h-[100dvh] w-screen items-center justify-center mint-ambient-bg text-mint-muted">
+      <div className="flex min-h-[100dvh] w-screen flex-col items-center justify-center gap-2 px-4 text-center mint-ambient-bg text-mint-muted">
         <div className="text-sm font-mono">Loading BalaGPT...</div>
+        {slowAuth && (
+          <div className="text-xs text-mint-muted/80">
+            Waking up BalaGPT server (~20s on free tier)...
+          </div>
+        )}
+        {updateBanner}
       </div>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <AuthScreen
-        isSetup={isAuthSetup}
-        onAuthSuccess={handleAuthSuccess}
-        theme={theme}
-        onChangeTheme={setTheme}
-      />
+      <>
+        <AuthScreen
+          isSetup={isAuthSetup}
+          onAuthSuccess={handleAuthSuccess}
+          theme={theme}
+          onChangeTheme={setTheme}
+        />
+        {updateBanner}
+      </>
     );
   }
 
@@ -400,6 +509,9 @@ export default function App() {
           draftPrompt={draftPrompt}
           onClearDraft={handleClearDraft}
           onOpenCommandPalette={() => setCmdkOpen(true)}
+          isDemo={isDemo}
+          lastError={lastError}
+          onRetry={handleRetry}
         />
       )}
 
@@ -417,6 +529,7 @@ export default function App() {
         onChangeTheme={setTheme}
         isDemo={isDemo}
       />
+      {updateBanner}
     </div>
   );
 }

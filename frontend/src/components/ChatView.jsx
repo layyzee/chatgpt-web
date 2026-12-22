@@ -50,6 +50,15 @@ function getShortModelName(modelId = '') {
   return 'AI';
 }
 
+function formatTokenEstimate(charCount = 0) {
+  if (!charCount || charCount <= 0) return '~0 tokens';
+  const tokens = Math.max(1, Math.round(charCount / 4));
+  if (tokens < 1000) return `~${tokens} tokens`;
+  const k = tokens / 1000;
+  const formatted = k >= 10 ? Math.round(k) : Number(k.toFixed(1));
+  return `~${formatted}k tokens`;
+}
+
 export default function ChatView({
   messages,
   isGenerating,
@@ -65,7 +74,8 @@ export default function ChatView({
   onChangeTheme,
   draftPrompt,
   onClearDraft,
-  onOpenCommandPalette
+  onOpenCommandPalette,
+  isDemo
 }) {
   const [input, setInput] = useState('');
   const [attachedFile, setAttachedFile] = useState(null);
@@ -390,6 +400,11 @@ export default function ChatView({
                 {getShortModelName(selectedModel)}
               </span>
             )}
+            {isDemo && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-mint-wash border border-mint-border text-xs font-medium text-mint-muted shrink-0">
+                Demo Mode
+              </span>
+            )}
           </div>
         </div>
 
@@ -576,7 +591,9 @@ export default function ChatView({
               <FileCode size={14} className="text-mint-emerald shrink-0" />
             )}
             <span className="font-medium truncate max-w-[180px] sm:max-w-xs">{attachedFile.name}</span>
-            <span className="text-[11px] text-mint-muted font-mono shrink-0">({attachedFile.size})</span>
+            <span className="text-[11px] text-mint-muted font-mono shrink-0">
+              ({attachedFile.size} · {formatTokenEstimate(attachedFile.charCount ?? attachedFile.content?.length ?? 0)})
+            </span>
             <button
               type="button"
               onClick={() => setAttachedFile(null)}

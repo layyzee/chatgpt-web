@@ -611,6 +611,17 @@ export default function AdminView({
                 <h3 className="font-display text-sm font-semibold text-mint-ink">
                   Change Master Password
                 </h3>
+                {stats?.envPasswordSet === false && (
+                  <div
+                    role="note"
+                    className="rounded-xl border border-mint-border bg-mint-wash px-3 py-2 text-xs text-mint-muted leading-relaxed flex items-start gap-2"
+                  >
+                    <AlertTriangle size={14} className="text-mint-emerald shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      Set <code className="font-mono text-mint-ink">ADMIN_PASSWORD</code> in Render Environment Variables so redeploys keep your custom password.
+                    </span>
+                  </div>
+                )}
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="admin-current-pw" className="text-xs font-medium text-mint-ink">
                     Current Password

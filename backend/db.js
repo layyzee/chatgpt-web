@@ -82,8 +82,12 @@ export function getConversations(isDemo = false) {
   return db.prepare('SELECT * FROM conversations WHERE COALESCE(is_demo, 0) = ? ORDER BY updated_at DESC').all(isDemo ? 1 : 0);
 }
 
-export function getConversation(id) {
-  return db.prepare('SELECT * FROM conversations WHERE id = ?').get(id);
+export function getConversation(id, isDemo = false) {
+  return db.prepare('SELECT * FROM conversations WHERE id = ? AND COALESCE(is_demo, 0) = ?').get(id, isDemo ? 1 : 0);
+}
+
+export function conversationExists(id) {
+  return !!db.prepare('SELECT 1 FROM conversations WHERE id = ?').get(id);
 }
 
 export function createConversation(id, title = 'New Chat', isDemo = false) {
@@ -95,22 +99,31 @@ export function createConversation(id, title = 'New Chat', isDemo = false) {
   return { id, title, created_at: now, updated_at: now, is_demo: isDemo ? 1 : 0 };
 }
 
-export function updateConversationTitle(id, title) {
+export function updateConversationTitle(id, title, isDemo = false) {
   const now = Date.now();
-  db.prepare(`
+  const res = db.prepare(`
     UPDATE conversations
     SET title = ?, updated_at = ?
-    WHERE id = ?
-  `).run(title, now, id);
+    WHERE id = ? AND COALESCE(is_demo, 0) = ?
+  `).run(title, now, id, isDemo ? 1 : 0);
+  return res.changes > 0;
 }
 
-export function deleteConversation(id) {
+export function deleteConversation(id, isDemo = false) {
+  const conv = getConversation(id, isDemo);
+  if (!conv) return false;
   db.prepare('DELETE FROM messages WHERE conversation_id = ?').run(id);
-  db.prepare('DELETE FROM conversations WHERE id = ?').run(id);
+  const res = db.prepare('DELETE FROM conversations WHERE id = ? AND COALESCE(is_demo, 0) = ?').run(id, isDemo ? 1 : 0);
+  return res.changes > 0;
 }
 
-export function getMessages(conversationId) {
-  return db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC').all(conversationId);
+export function getMessages(conversationId, isDemo = false) {
+  return db.prepare(`
+    SELECT m.* FROM messages m
+    INNER JOIN conversations c ON c.id = m.conversation_id
+    WHERE m.conversation_id = ? AND COALESCE(c.is_demo, 0) = ?
+    ORDER BY m.created_at ASC
+  `).all(conversationId, isDemo ? 1 : 0);
 }
 
 export function formatConversationTitle(text, maxLength = 48) {
@@ -127,7 +140,7 @@ export function formatConversationTitle(text, maxLength = 48) {
 
 export function addMessage(id, conversationId, role, content, isDemo = false) {
   const now = Date.now();
-  const conv = getConversation(conversationId);
+  const conv = getConversation(conversationId, isDemo);
   if (!conv) {
     createConversation(conversationId, formatConversationTitle(content), isDemo);
   }
