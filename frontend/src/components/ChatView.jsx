@@ -64,7 +64,8 @@ export default function ChatView({
   theme,
   onChangeTheme,
   draftPrompt,
-  onClearDraft
+  onClearDraft,
+  onOpenCommandPalette
 }) {
   const [input, setInput] = useState('');
   const [attachedFile, setAttachedFile] = useState(null);
@@ -393,6 +394,18 @@ export default function ChatView({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label="Open command palette (Command K)"
+              title="Command Palette (⌘K)"
+              className="theme-glass hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-full border border-mint-border bg-mint-surface text-xs font-mono text-mint-muted hover:text-mint-ink hover:border-mint-emerald transition-colors"
+            >
+              <span>⌘K</span>
+            </button>
+          )}
+
           <ThemeSwitcher theme={theme} onChangeTheme={onChangeTheme} />
 
           {!isEmpty && (

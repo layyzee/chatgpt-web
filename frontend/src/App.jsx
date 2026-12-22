@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar.jsx';
 import ChatView from './components/ChatView.jsx';
 import TemplatesView from './components/TemplatesView.jsx';
 import AdminView from './components/AdminView.jsx';
+import CommandPalette from './components/CommandPalette.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 
 export default function App() {
@@ -18,6 +19,7 @@ export default function App() {
 
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'templates' | 'admin'
   const [draftPrompt, setDraftPrompt] = useState('');
+  const [cmdkOpen, setCmdkOpen] = useState(false);
 
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -156,6 +158,19 @@ export default function App() {
     setDraftPrompt(prompt);
     setActiveView('chat');
   };
+
+  // Global Cmd+K / Ctrl+K Command Palette shortcut
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdkOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAuthenticated]);
 
   const handleClearDraft = useCallback(() => setDraftPrompt(''), []);
 
@@ -379,8 +394,23 @@ export default function App() {
           onChangeTheme={setTheme}
           draftPrompt={draftPrompt}
           onClearDraft={handleClearDraft}
+          onOpenCommandPalette={() => setCmdkOpen(true)}
         />
       )}
+
+      <CommandPalette
+        isOpen={cmdkOpen}
+        onClose={() => setCmdkOpen(false)}
+        conversations={conversations}
+        models={models}
+        selectedModel={selectedModel}
+        theme={theme}
+        onNewChat={handleNewChat}
+        onSelectConversation={handleSelectConversation}
+        onNavigate={setActiveView}
+        onSelectModel={setSelectedModel}
+        onChangeTheme={setTheme}
+      />
     </div>
   );
 }

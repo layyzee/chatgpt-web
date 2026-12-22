@@ -304,9 +304,14 @@ export default function MessageItem({ message, isStreaming, canRegenerate, onReg
 
   if (isUser) {
     return (
-      <div className="msg-enter flex justify-end w-full">
-        <div className="max-w-[85%] sm:max-w-[72%] rounded-2xl rounded-tr-sm bg-mint-emerald text-mint-on-emerald px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap shadow-sm">
-          {message.content}
+      <div className="msg-enter w-full">
+        <div className="rounded-xl bg-mint-wash border border-mint-border px-4 py-3 flex items-start gap-3">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-mint-emerald pt-0.5 shrink-0">
+            You
+          </span>
+          <div className="text-sm text-mint-ink leading-relaxed whitespace-pre-wrap min-w-0 flex-1">
+            {message.content}
+          </div>
         </div>
       </div>
     );
@@ -315,13 +320,13 @@ export default function MessageItem({ message, isStreaming, canRegenerate, onReg
   return (
     <article className="msg-enter flex items-start gap-3 sm:gap-3.5 w-full">
       <span
-        className="w-8 h-8 rounded-full bg-mint-wash border border-mint-border text-mint-emerald font-display text-xs font-bold flex items-center justify-center shrink-0 mt-0.5"
+        className="w-7 h-7 rounded-lg bg-mint-wash border border-mint-border text-mint-emerald font-display text-xs font-bold flex items-center justify-center shrink-0 mt-1"
         aria-hidden="true"
       >
         B
       </span>
 
-      <div className="flex-1 min-w-0 theme-glass rounded-2xl bg-mint-surface border border-mint-border border-l-2 border-l-mint-emerald p-4 sm:p-5 shadow-sm">
+      <div className="flex-1 min-w-0 rounded-xl bg-mint-surface border border-mint-border p-4 sm:p-5">
         <div className="flex items-center justify-between mb-2">
           <span className="font-display text-xs font-semibold text-mint-ink">BalaGPT</span>
           {isStreaming && (

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Palette, ChevronDown, Check } from 'lucide-react';
 
-const THEMES = [
+export const THEMES = [
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
   { id: 'night', label: 'Night' },
